@@ -586,6 +586,9 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .chrange{gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}
 .chrange .seg button{font-size:12.5px;padding:5px 10px}
 .chdate{display:inline-flex;gap:4px;align-items:center;font-size:12.5px;color:var(--muted)}
+.chsrc{display:inline-flex;gap:6px;align-items:center;margin-left:auto}
+.chsrc .seg button{font-size:12.5px;padding:5px 10px}
+@media (max-width:700px){ .chsrc{margin-left:0} }
 .chdate input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 6px;font:inherit;color-scheme:dark}
 .chcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));border:1px solid var(--line);border-radius:12px 12px 0 0;overflow:hidden}
 .chcard{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 12px;border:0;border-radius:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel2);text-align:left;color:var(--text);min-width:0}
@@ -1016,7 +1019,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$)/;
-const APP_VERSION = '2026-11-29.193';
+const APP_VERSION = '2026-11-29.194';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -5012,17 +5015,21 @@ function showChannel(from) {
   const kindCard = (k, cur, prev) => { const l = cur.filter(x => kind(x) === k), lp = prev.filter(x => kind(x) === k), t = l.length ? typ(l) : null;
     return card(k, KD[k].ic, KD[k].one, nn(t), arrow(t, typ(lp)), `${l.length} ${pl(l.length, KD[k].f)}`, `Medián zhlédnutí – ${KD[k].l.toLowerCase()} vydaná v období (starší 7 dní, když jich je málo, starší 2 dnů)`); };
   const periods = (all, R) => { const len = R.b - R.a, P = {a:R.a - len, b:R.a}; return {P, cur:inR(all, R), prev:inR(all, P)}; };
-  function cards(all, R, ks) {
-    const now = Date.now(), {P, cur, prev} = periods(all, R), out = [];
-    const va = Math.max(R.a, now - HCOV), vb = Math.min(R.b, now), vg = vb > va ? gains(all, [{a:va, b:vb}]).tot[0] : 0;
-    const pv = P.a >= now - HCOV ? gains(all, [P]).tot[0] : null;
-    out.push(card('views', '👁', 'Zhlédnutí ≈', vg >= 1 ? n(vg) : '–', pv && vg / pv < 5 && vg / pv > .2 ? arrow(vg, pv) : '', va > R.a ? `jen posledních ${Math.round((vb - va) / DAY)} dní` : '', 'Kolik zhlédnutí kanál v období získal – odhad z videí, která stránka měří (zhruba mladší 30 dní; starší videa se neměří, takže skutečné číslo je o něco vyšší)'));
+  // (29/11) grafy celého kanálu (zhlédnutí, vydáno, měsíce, 48 h) se počítají jen z vybraného obsahu – v základu z VIDEÍ
+  // (shorts mají úplně jiná čísla a přebila by je), přepínač „grafy z: 🎬 videí / 📱 shorts / všeho“; fs = vybraná videa
+  const SRCL = {video:'z videí', short:'ze shorts', all:'ze všeho'};
+  function cards(all, R, ks, fs, src) {
+    const now = Date.now(), {P, cur, prev} = periods(all, R), f = periods(fs, R), out = [];
+    const va = Math.max(R.a, now - HCOV), vb = Math.min(R.b, now), vg = vb > va ? gains(fs, [{a:va, b:vb}]).tot[0] : 0;
+    const pv = P.a >= now - HCOV ? gains(fs, [P]).tot[0] : null;
+    out.push(card('views', '👁', 'Zhlédnutí ≈', vg >= 1 ? n(vg) : '–', pv && vg / pv < 5 && vg / pv > .2 ? arrow(vg, pv) : '', [SRCL[src], va > R.a ? `jen posl. ${Math.round((vb - va) / DAY)} dní` : ''].filter(Boolean).join(' · '), 'Kolik zhlédnutí kanál v období získal – odhad z videí, která stránka měří (zhruba mladší 30 dní; starší videa se neměří, takže skutečné číslo je o něco vyšší)'));
     for (const k of ks.main) out.push(kindCard(k, cur, prev));
-    out.push(card('uploads', '📤', 'Vydáno', String(cur.length), arrow(cur.length, prev.length), ['video', 'short', 'live'].map(k => { const m = cur.filter(x => kind(x) === k).length; return m ? `${KD[k].ic} ${m}` : ''; }).filter(Boolean).join(' · '), 'Kolik videí v období vydal'));
+    out.push(card('uploads', '📤', 'Vydáno', String(f.cur.length), arrow(f.cur.length, f.prev.length), ['video', 'short', 'live'].map(k => { const m = f.cur.filter(x => kind(x) === k).length; return m ? `${KD[k].ic} ${m}` : ''; }).filter(Boolean).join(' · '), `Kolik v období vydal (${SRCL[src]})`));
     return `<div class="chcards">${out.join('')}</div>`;
   }
   // hlavní graf (jako v YouTube Studiu) + pod ním proužek: kdy co vydal (náhled + počet 🎬 / 📱 / 🔴)
-  function chart(all, R) {
+  function chart(all0, R, fs, src) {
+    const all = V.metric === 'views' || V.metric === 'uploads' ? fs : all0; // typické video/short/stream = vždy ze svého typu
     // 👁 zhlédnutí VŽDY po dnech (týdenní součty schovaly dny s málo zhlédnutími) a jen od prvního CELÉHO dne,
     // který grafy pokrývají (napůl pokrytý první den by vypadal jako propad)
     const now = Date.now(), m = V.metric, cov = new Date(now - HCOV); cov.setHours(24, 0, 0, 0);
@@ -5054,30 +5061,31 @@ function showChannel(from) {
     else if (m === 'uploads') body += bk.map((x, k) => { let y0 = Y(0); return ['video', 'short', 'live'].map(t => { const q = inB(all, x).filter(y => kind(y) === t).length; if (!q) return ''; const h = (H - T - B) * q / mx; y0 -= h; return `<rect x="${(L + bw * k + bw * .18).toFixed(1)}" y="${y0.toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${h.toFixed(1)}" fill="${KD[t].col}" pointer-events="none"/>`; }).join(''); }).join('');
     else { body += vals.map((v, k) => v == null ? '' : `<rect x="${(L + bw * k + bw * .18).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${(Y(0) - Y(v)).toFixed(1)}" rx="2" fill="${KD[m].col}" pointer-events="none"/>`).join('');
       const mm = med(all.filter(y => kind(y) === m && pubT(y) >= a && pubT(y) < b)); if (mm) body += `<line x1="${L}" x2="${W - Rr}" y1="${Y(mm).toFixed(1)}" y2="${Y(mm).toFixed(1)}" stroke="currentColor" stroke-dasharray="5 4" opacity=".5" pointer-events="none"><title>typicky ${n(mm)}</title></line>`; }
-    V.tips.main = {id:'main', type:m === 'views' ? 'gain' : 'pub', kind:m === 'views' || m === 'uploads' ? null : m, bk, unit, vals, est, per, all, L, bw, W};
+    V.tips.main = {id:'main', type:m === 'views' ? 'gain' : 'pub', kind:m === 'views' || m === 'uploads' ? null : m, src:m === 'views' || m === 'uploads' ? src : null, bk, unit, vals, est, per, all, L, bw, W};
     const img = bw >= 30;
     const strip = bk.map((x, k) => { const l = inB(all, x); if (!l.length) return '<span></span>';
       const ct = {video:0, short:0, live:0}; l.forEach(y => ct[kind(y)]++); const best = l.reduce((p, q) => (q.views || 0) > (p.views || 0) ? q : p);
       return `<button class="chday" data-k="${k}">${img ? `<img src="https://i.ytimg.com/vi/${esc(best.id)}/mqdefault.jpg" alt="" loading="lazy">` : ''}<span class="cnt">${ct.video ? `<i class="kv">${ct.video}</i>` : ''}${ct.short ? `<i class="ks">${ct.short}</i>` : ''}${ct.live ? `<i class="kl">${ct.live}</i>` : ''}</span></button>`; }).join('');
     return `<div class="chmain"><svg class="chsvg" data-tip="main" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${ax}${body}</svg>
       <div class="chstrip" data-tip="main" style="grid-template-columns:repeat(${nb},minmax(0,1fr));margin:0 ${Rr}px 0 ${L}px">${strip}</div>
-      <div class="ch chlegend">${m === 'views' ? '👁 ≈ zhlédnutí za den (○ = jen rozpočítaný odhad, čárkovaně = dnes zatím)' : m === 'uploads' ? '📤 vydaná videa' : `${KD[m].ic} typické zhlédnutí vydaných ${KD[m].n} (čárkovaně = za celé období)`} · pod grafem kdy vydal: <i class="kv">●</i> video <i class="ks">●</i> short <i class="kl">●</i> živě (číslo = kolik) · najeď myší pro detail, klik = otevřít</div></div>`;
+      <div class="ch chlegend">${m === 'views' ? `👁 ≈ zhlédnutí za den <b>${SRCL[src]}</b> (○ = jen rozpočítaný odhad, čárkovaně = dnes zatím)` : m === 'uploads' ? `📤 vydaná videa <b>(${SRCL[src]})</b>` : `${KD[m].ic} typické zhlédnutí vydaných ${KD[m].n} (čárkovaně = za celé období)`} · pod grafem kdy vydal: <i class="kv">●</i> video <i class="ks">●</i> short <i class="kl">●</i> živě (číslo = kolik) · najeď myší pro detail, klik = otevřít</div></div>`;
   }
   // 📆 po měsících: jak se mu dařilo (typické video / short / stream), kolik vydal, zhlédnutí
-  function monthsOf(all) {
+  // l = všechna videa měsíce (typické video/short/stream), lf/g/views = jen vybraný obsah (grafy z videí / shorts / všeho)
+  function monthsOf(all, fs) {
     const now = Date.now(), oldest = all.length ? pubT(all[all.length - 1]) : now, more = !V.e || !V.e.done, ms = [], d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0);
     for (let i = 0; i < 12; i++) {
       const a = +d, e = new Date(d); e.setMonth(e.getMonth() + 1); const b = +e;
       if (b <= oldest && i) break;
-      const l = all.filter(x => pubT(x) >= a && pubT(x) < b), cov = Math.max(a, now - HCOV), end = Math.min(b, now);
-      const g = end > cov ? gains(all, [{a:cov, b:end}]).tot[0] : null;
-      ms.push({a, b, l, cur:i === 0, part:more && a < oldest, g, gDays:Math.max(0, (end - cov) / DAY), gFull:cov === a, views:l.reduce((s, x) => s + (x.views || 0), 0)});
+      const l = all.filter(x => pubT(x) >= a && pubT(x) < b), lf = fs.filter(x => pubT(x) >= a && pubT(x) < b), cov = Math.max(a, now - HCOV), end = Math.min(b, now);
+      const g = end > cov ? gains(fs, [{a:cov, b:end}]).tot[0] : null;
+      ms.push({a, b, l, lf, cur:i === 0, part:more && a < oldest, g, gDays:Math.max(0, (end - cov) / DAY), gFull:cov === a, views:lf.reduce((s, x) => s + (x.views || 0), 0)});
       d.setMonth(d.getMonth() - 1);
     }
     return ms; // nejnovější první
   }
-  function monthsHtml(all, ks, R) {
-    const ms = monthsOf(all); if (!ms.length || !all.length) return '';
+  function monthsHtml(all, ks, R, fs, src) {
+    const ms = monthsOf(all, fs); if (!ms.length || !all.length) return '';
     const kinds = ['video', 'short', 'live'].filter(k => all.some(x => kind(x) === k));
     const tk = (m, k) => { const l = m.l.filter(x => kind(x) === k); return l.length ? typ(l) : null; };
     // hlavní typ = čeho za poslední 3 měsíce vydal nejvíc
@@ -5089,8 +5097,8 @@ function showChannel(from) {
     const dayAvg = m => m && m.g != null && m.gDays >= 10 ? m.g / m.gDays : null;
     const dA = (cm.g != null && cm.gDays >= 1 ? cm.g / cm.gDays : null), dP = dayAvg(pm), dOk = dA != null && dP && dA / dP < 5 && dA / dP > .2;
     const verdict = `<div class="chverdict"><span class="vd">${vd}</span>${r != null ? `<span>${KD[main].one.toLowerCase()} ${n(tc)} ${arrow(tc, tp, 'typickému z posledních 3 měsíců')}</span>` : ''}
-      ${cm.g != null ? `<span title="Odhad z videí, která stránka měří">👁 ≈ ${n(cm.g)} zhlédnutí od 1. ${new Date(cm.a).getMonth() + 1}. ${dOk ? arrow(dA, dP, 'minulému měsíci (průměr za den)') : ''}</span>` : ''}
-      <span title="Součet zhlédnutí videí vydaných tento měsíc">📤 vydal ${cm.l.length} · jejich zhlédnutí ${n(cm.views)} ${arrow(cm.views / Math.max(1, (Date.now() - cm.a) / DAY), pm ? pm.views / ((pm.b - pm.a) / DAY) : 0, 'minulému měsíci (na den)')}</span></div>`;
+      ${cm.g != null ? `<span title="Odhad z videí, která stránka měří">👁 ≈ ${n(cm.g)} zhlédnutí ${SRCL[src]} od 1. ${new Date(cm.a).getMonth() + 1}. ${dOk ? arrow(dA, dP, 'minulému měsíci (průměr za den)') : ''}</span>` : ''}
+      <span title="Součet zhlédnutí vydaných tento měsíc (${SRCL[src]})">📤 vydal ${cm.lf.length} · jejich zhlédnutí ${n(cm.views)} ${arrow(cm.views / Math.max(1, (Date.now() - cm.a) / DAY), pm ? pm.views / ((pm.b - pm.a) / DAY) : 0, 'minulému měsíci (na den)')}</span></div>`;
     const chron = ms.slice().reverse();
     const secOf = k => {
       const l = all.filter(x => kind(x) === k), vals = chron.map(m => tk(m, k)), mx = Math.max(1, ...vals.map(v => v || 0)), W = 300, H = 64, bw = W / chron.length;
@@ -5108,7 +5116,7 @@ function showChannel(from) {
     const {cur, prev} = periods(all, R);
     const adv = ks.minor.length ? `<details class="chadv"${V.adv ? ' open' : ''}><summary>⚙️ Pokročilé – ${ks.minor.map(k => `${KD[k].ic} ${KD[k].l} <span class="ch">(vydává jich málo: ${ks.cnt[k] || 0} z ${ks.tot}${ks.tot < all.length ? ' za 4 měsíce' : ''})</span>`).join(', ')}</summary>
       <div class="chcards chcardsadv">${ks.minor.map(k => kindCard(k, cur, prev)).join('')}</div><div class="chsecs">${ks.minor.map(secOf).join('')}</div></details>` : '';
-    const tab =`<details class="chmtab"><summary class="ch">📋 Tabulka po měsících</summary><div class="chmscroll"><table><tr><th>Měsíc</th><th>Vydal</th>${kinds.map(k => `<th>${KD[k].ic} typicky</th>`).join('')}<th>Zhl. vydaných videí</th><th>≈ Zhl. během měsíce</th></tr>
+    const tab =`<details class="chmtab"><summary class="ch">📋 Tabulka po měsících</summary><div class="chmscroll"><table><tr><th>Měsíc</th><th>Vydal</th>${kinds.map(k => `<th>${KD[k].ic} typicky</th>`).join('')}<th>Zhl. vydaných (${SRCL[src]})</th><th>≈ Zhl. během měsíce (${SRCL[src]})</th></tr>
       ${ms.map((m, i) => { const pv = ms[i + 1]; return `<tr${m.cur ? ' class="cur"' : ''}><td>${MON(m.a)}${m.cur ? ' (zatím)' : ''}${m.part ? ' <span class="ch" title="Starší videa nejsou načtená">neúplný</span>' : ''}</td>
         <td>${kinds.map(k => { const q = m.l.filter(x => kind(x) === k).length; return q ? `${KD[k].ic}${q}` : ''; }).filter(Boolean).join(' ') || '–'}</td>
         ${kinds.map(k => `<td>${nn(tk(m, k))} ${pv ? arrow(tk(m, k), tk(pv, k), 'předchozímu měsíci') : ''}</td>`).join('')}
@@ -5117,7 +5125,7 @@ function showChannel(from) {
   }
   // ⏱ jako „v reálném čase“ v YouTube Studiu: zhlédnutí za každou hodinu posledních 48 h + nejsilnější hodiny dne
   // (stránka měří nejvýš co 30 minut, po minutách to nejde; jen videa, která měří)
-  function realtime(all) {
+  function realtime(all, src) {
     const h0 = new Date(); h0.setMinutes(0, 0, 0); const bk = [], bk7 = [];
     for (let i = 47; i >= 0; i--) { const a = +h0 - i * 3600e3; bk.push({a, b:a + 3600e3}); }
     const g = gains(all, bk, 3 * 3600e3); if (!g.tot.some(v => v >= 1)) return '';
@@ -5129,7 +5137,7 @@ function showChannel(from) {
     const mx = Math.max(1, ...g.tot), W = 480, H = 96, bw = W / 48, lastFull = g.tot[46];
     V.tips.rt = {id:'rt', type:'gain', bk, unit:'hour', vals:g.tot, per:g.per, all, L:0, bw, W};
     V.tips.hod = {id:'hod', type:'hod', bk:hs.map((_, h) => ({a:h, b:h + 1})), unit:'hod', vals:hod, all:[], L:0, bw:240 / 24, W:240};
-    return `<h4 class="chh">⏱ Posledních 48 hodin</h4><div class="chrt"><div class="chrtb"><div class="ch">≈ zhlédnutí za hodinu · poslední celá hodina <b>≈ ${n(lastFull)}</b></div>
+    return `<h4 class="chh">⏱ Posledních 48 hodin</h4><div class="chrt"><div class="chrtb"><div class="ch">≈ zhlédnutí za hodinu ${SRCL[src]} · poslední celá hodina <b>≈ ${n(lastFull)}</b></div>
         <svg class="chsvg chrts" data-tip="rt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g.tot.map((v, i) => `<rect data-k="${i}" class="chhit" x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"/><rect x="${(i * bw + bw * .12).toFixed(1)}" y="${(H - 2 - (H - 6) * v / mx).toFixed(1)}" width="${(bw * .76).toFixed(1)}" height="${((H - 6) * v / mx).toFixed(1)}" rx="1" fill="var(--blue)" opacity="${i === 47 ? .5 : 1}" pointer-events="none"/>`).join('')}</svg>
         <div class="chmonl"><span>před 48 h</span><span>před 24 h</span><span>teď</span></div></div>
       <div class="chrtb"><div class="ch">🕐 Kdy během dne nejvíc (průměr 7 dní) · nejsilnější <b>${bestH}–${(bestH + 3) % 24} h</b></div>
@@ -5151,6 +5159,11 @@ function showChannel(from) {
     const ks = kindsSplit(all), rel = relOf(all), R = rangeOf(all);
     // seznam videí: kanál na videa → jen videa, shorts kanál → jen shorts (dokud si sám nevybereš jinak)
     if (!V.typeSet) V.type = ks.minor.length && ks.main.length === 1 ? ks.main[0] : 'all';
+    // grafy celého kanálu: v základu jen z videí (u shorts kanálu ze shorts), přepínač videa / shorts / všechno
+    const srcOpts = ['video', 'short'].filter(k => all.some(x => kind(x) === k)), kindsAll = ['video', 'short', 'live'].filter(k => all.some(x => kind(x) === k));
+    const src = V.src === 'all' || srcOpts.includes(V.src) ? V.src : ks.main.includes('video') ? 'video' : ks.main.includes('short') ? 'short' : 'all';
+    const fs = src === 'all' ? all : all.filter(x => kind(x) === src);
+    const srcSeg = kindsAll.length > 1 ? `<span class="chsrc"><span class="ch">📊 grafy z</span><span class="seg">${[...srcOpts.map(k => [k, k === 'video' ? '🎬 videí' : '📱 shorts']), ['all', 'všeho']].map(([v, l]) => `<button data-chsrc="${v}" class="${src === v ? 'on' : ''}" title="${v === 'all' ? 'Zhlédnutí, vydaná videa, měsíce i 48 h ze všech videí, shorts i streamů' : `Zhlédnutí, vydaná videa, měsíce i 48 h jen ${SRCL[v]}`}">${l}</button>`).join('')}</span></span>` : '';
     let shown = inR(all, R);
     if (V.bk) shown = shown.filter(x => pubT(x) >= V.bk.a && pubT(x) < V.bk.b);
     shown = V.type === 'brawl' ? shown.filter(isBrawl) : V.type === 'all' ? shown : shown.filter(x => kind(x) === V.type);
@@ -5161,10 +5174,10 @@ function showChannel(from) {
       <div class="ch chmsg"${V.busy ? '' : ' hidden'}>${V.msg || '⏳ Načítám z YouTube…'}</div>${V.err ? `<div class="ch" style="color:var(--hot)">⚠️ ${esc(V.err)}</div>` : ''}
       ${!S.key && !V.e ? '<div class="ch">Bez YouTube klíče vidíš jen videa, která stránka zná.</div>' : ''}
       <div class="row chrange"><span class="seg">${[['7', '7 dní'], ['28', '28 dní'], ['90', '90 dní'], ['365', 'Rok'], ['all', 'Vše']].map(([v, l]) => `<button data-chr="${v}" class="${V.range === v ? 'on' : ''}">${l}</button>`).join('')}</span>
-        <label class="chdate">od <input type="date" data-chfrom value="${isoDay(new Date(R.a))}"></label><label class="chdate">do <input type="date" data-chto value="${isoDay(new Date(R.b - DAY))}"></label></div>
-      ${cards(all, R, ks)}${chart(all, R)}
-      ${monthsHtml(all, ks, R)}
-      ${realtime(all)}
+        <label class="chdate">od <input type="date" data-chfrom value="${isoDay(new Date(R.a))}"></label><label class="chdate">do <input type="date" data-chto value="${isoDay(new Date(R.b - DAY))}"></label>${srcSeg}</div>
+      ${cards(all, R, ks, fs, src)}${chart(all, R, fs, src)}
+      ${monthsHtml(all, ks, R, fs, src)}
+      ${realtime(fs, src)}
       <h4 class="chh">🎞️ Videa v období <span class="ch">(${fmtD(R.a)}–${fmtD(R.b - DAY)})</span></h4>
       <div class="row chctl">${seg('type', [['all', 'Vše'], ['video', '🎬 Videa'], ['short', '📱 Shorts'], ...(all.some(x => kind(x) === 'live') ? [['live', '🔴 Živě']] : []), ['brawl', '🎮 Jen Brawl']])}${seg('sort', [['new', 'Nejnovější'], ['views', 'Nejvíc zhlédnutí'], ['rel', '💥 Nejlepší vůči kanálu']])}
         ${V.bk ? `<button class="cmpchip" style="--cc:var(--accent)" data-chbkx>jen ${esc(bkLabel(V.bk, V.bk.unit))} ✖</button>` : ''}</div>
@@ -5215,11 +5228,12 @@ function showChannel(from) {
       const cd = V.tips[b.closest('[data-tip]').dataset.tip]; if (!cd || cd.type === 'hod') return;
       const x = cd.bk[+b.dataset.k], l = cd.all.filter(y => pubT(y) >= x.a && pubT(y) < x.b && (!cd.kind || kind(y) === cd.kind));
       if (l.length === 1) { showHistory(l[0]); return; }
-      if (l.length) { V.bk = {...x, unit:cd.unit === 'hour' ? 'hour' : cd.unit}; V.type = cd.kind || 'all'; V.typeSet = true; V.lim = 60; paint(); ov.querySelector('.chlist')?.scrollIntoView({block:'start', behavior:'smooth'}); }
+      if (l.length) { V.bk = {...x, unit:cd.unit === 'hour' ? 'hour' : cd.unit}; V.type = cd.kind || cd.src || 'all'; V.typeSet = true; V.lim = 60; paint(); ov.querySelector('.chlist')?.scrollIntoView({block:'start', behavior:'smooth'}); }
       return;
     }
     if (b.dataset.chr) { V.range = b.dataset.chr; V.bk = null; V.lim = 60; paint(); loadAll(false); return; }
     if (b.dataset.chm) { V.metric = b.dataset.chm; paint(); return; }
+    if (b.dataset.chsrc) { V.src = b.dataset.chsrc; paint(); return; }
     if (b.hasAttribute('data-chbkx')) { V.bk = null; paint(); return; }
     if (b.hasAttribute('data-chlim')) { V.lim += 60; paint(); return; }
     if (b.dataset.chf) { const [k, v] = b.dataset.chf.split(':'); V[k] = v; if (k === 'type') V.typeSet = true; V.lim = 60; paint(); return; }
