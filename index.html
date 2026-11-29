@@ -554,7 +554,12 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .cmpdot{display:inline-block;width:18px;height:3px;border-radius:2px;background:var(--cc,var(--blue));vertical-align:middle;flex:none}
 .cmpmode button{font-size:12px;padding:4px 9px}
 .cmpbox{border:1px solid var(--line);border-radius:10px;padding:10px;margin:4px 0 12px;display:flex;flex-direction:column;gap:8px}
+.cmpbox[hidden]{display:none}
 .cmphead{font-size:13.5px}
+.cmpopen{border-radius:999px;padding:4px 12px;font-weight:700}
+.cmpopen.on{background:var(--blue);border-color:var(--blue);color:#111}
+.simb{flex:none;font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.simb.hi{color:var(--ok)}
 .cmpbox .cmplist{max-height:300px;margin:0}
 .cmpbox .search{margin:0}
 .cmpbox .search[hidden]{display:none}
@@ -572,16 +577,62 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .chhead h3 a{color:var(--text);text-decoration:none}
 .chhead h3 a:hover{color:var(--accent)}
 .chav0{display:inline-flex;align-items:center;justify-content:center;background:var(--panel2);font-size:26px}
-.chtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0 12px}
-.chtile{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.chtile b{font-size:19px;line-height:1.15}
-.chtile span{font-size:12px;color:var(--muted)}
-.chbars{margin:0 0 10px}
 .histbox svg.flag{display:inline-block;margin:0;cursor:inherit;touch-action:auto}
-.histbox .chbarsvg{display:block;width:100%;height:120px;margin:6px 0 0;border-bottom:1px solid var(--line);cursor:pointer;touch-action:auto}
 .histbox .chgraph svg,.histbox .chrow svg{touch-action:auto;cursor:pointer}
-.chbarsvg rect:hover{opacity:1;stroke:var(--text);stroke-width:1;vector-effect:non-scaling-stroke}
-.chk{font-size:13px}.chk.hot{color:var(--hot)}.chk.acc{color:var(--accent)}.chk.blu{color:var(--blue)}.chk.mut{color:var(--muted)}
+/* (29/11) panel kanálu jako YouTube Studio: období, karty se šipkami, hlavní graf + proužek vydaných videí, měsíce, 48 h */
+.chh{margin:14px 0 6px;font-size:15px}
+.chrange{gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}
+.chrange .seg button{font-size:12.5px;padding:5px 10px}
+.chdate{display:inline-flex;gap:4px;align-items:center;font-size:12.5px;color:var(--muted)}
+.chdate input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 6px;font:inherit;color-scheme:dark}
+.chcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));border:1px solid var(--line);border-radius:12px 12px 0 0;overflow:hidden}
+.chcard{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 12px;border:0;border-radius:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel2);text-align:left;color:var(--text);min-width:0}
+.chcard:hover{background:color-mix(in srgb,var(--panel2) 70%,var(--bg))}
+.chcard.on{background:var(--bg);box-shadow:inset 0 -3px 0 var(--accent)}
+.chcard .cl{font-size:12px;color:var(--muted);white-space:nowrap}
+.chcard b{font-size:21px;line-height:1.2}
+.chcard .cs{font-size:11.5px;color:var(--muted)}
+.arr{font-size:12px;font-weight:700;white-space:nowrap}.arr.up{color:var(--ok)}.arr.dn{color:var(--hot)}.arr.eq{color:var(--muted)}
+.chmain{border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:8px 0;margin-bottom:6px;background:var(--bg);overflow:hidden}
+.histbox svg.chsvg{display:block;max-width:100%;height:auto;margin:0;cursor:crosshair;touch-action:pan-y}
+.chhit{fill:transparent}
+.chhit.on{fill:rgba(255,255,255,.07)}
+.chstrip{display:grid;gap:1px;margin-top:2px;min-height:30px}
+.chday{display:flex;flex-direction:column;align-items:center;gap:1px;padding:1px;border:0;border-radius:4px;background:none;min-width:0;cursor:pointer}
+.chday.on,.chday:hover{background:var(--panel2)}
+.chday img{width:100%;max-width:46px;aspect-ratio:16/9;object-fit:cover;border-radius:3px}
+.chday .cnt{display:flex;gap:3px;font-size:10.5px;font-weight:800;line-height:1.2}
+.kv,.ks,.kl{font-style:normal}.kv{color:var(--accent)}.ks{color:var(--blue)}.kl{color:var(--hot)}
+.chlegend{margin:6px 10px 0;font-size:11.5px}
+.chverdict{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;background:var(--panel2)}
+.chverdict .vd{font-size:16px;font-weight:800}
+.chsecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:10px}
+.chsec{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);min-width:0}
+.chsech{font-weight:800;margin-bottom:2px}
+.chsecv b{font-size:20px}
+.histbox svg.chmon,.histbox svg.chrts{width:100%;height:64px;margin:8px 0 0}
+.histbox svg.chrts{height:96px}
+.chmonl{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:2px}
+.chmtab{margin-bottom:6px}
+.chmscroll{overflow-x:auto}
+.chmtab table{width:100%;border-collapse:collapse;font-size:12.5px}
+.chmtab td,.chmtab th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.chmtab tr.cur td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.chrt{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-bottom:6px}
+.chrtb{border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0;background:var(--bg)}
+@media (max-width:700px){ .chrt{grid-template-columns:minmax(0,1fr)} .chcard b{font-size:18px} }
+/* bublina grafů kanálu = stejná jako ve Výrobě (#sttip) + náhled videa */
+#chtip{position:fixed;left:0;top:0;z-index:999;min-width:230px;max-width:min(360px,calc(100vw - 16px));padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.45);font-size:13px;pointer-events:none;opacity:0;transition:opacity .18s,transform .14s cubic-bezier(.2,.8,.2,1)}
+#chtip.show{opacity:1}
+#chtip .tth{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#chtip .tth b{font-size:17px;color:var(--accent);white-space:nowrap}
+#chtip .ttr{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:4px 6px;margin:0 -6px;border-radius:8px;animation:ttin .25s ease-out both}
+#chtip .ttr img{width:48px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;grid-row:span 2}
+#chtip .ttr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chtip .ttr u{grid-column:2/4;height:4px;border-radius:2px;background:var(--panel2);overflow:hidden;text-decoration:none}
+#chtip .ttr u s{display:block;height:100%;border-radius:2px;animation:ttbar .5s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
+#chtip .ttsep{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px}
+#chtip .ttup{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chctl{gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .chlist{display:flex;flex-direction:column;gap:6px}
 .chrow{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -954,7 +1005,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$)/;
-const APP_VERSION = '2026-11-29.191';
+const APP_VERSION = '2026-11-29.192';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -4538,16 +4589,27 @@ function topicKeys(x) {
   for (const f of FORMATS) if (f[1].test(x.t)) k.set('f' + f[0], 2);
   return k;
 }
-function topicMatches(it, max = 20) {
-  const mine = topicKeys(it); if (!mine.size) return [];
-  const age = Date.now() - new Date(it.pub), short = !!(it.short ?? (it.dur > 0 && it.dur <= 180)), out = [];
+// 🖼️ (29/11) PODOBNÁ VIDEA hlavně podle MINIATURY: stejná sezóna = stejné obrázky z fankitu Supercellu (odměny, brawleři,
+// boxy) – název to nepozná (každý stát jinak, „ODMĚNY“ jsou každou sezónu jiné). Proto: jen videa ±30 dní od tohohle
+// (stará videa z jiné sezóny pryč), stejný typ, jiný kanál, s grafem; předvýběr podle názvu a zhlédnutí (~90 videí)
+// a ty pak AI (CLIP, stejný model jako kontrola miniatur) seřadí podle podobnosti miniatury (showHistory → startSim).
+function similarCands(it) {
+  const p0 = +new Date(it.pub), mine = topicKeys(it), short = !!(it.short ?? (it.dur > 0 && it.dur <= 180)), pool = [];
   for (const e of allVideos().values()) {
-    const x = e.x;
-    if (!e.g || x.id === it.id || x.chId === it.chId || (x.dur > 0 && x.dur <= 180) !== short) continue;
+    const x = e.x, p = +new Date(x.pub);
+    if (!e.g || x.id === it.id || x.chId === it.chId || (x.dur > 0 && x.dur <= 180) !== short || Math.abs(p - p0) > 30 * 864e5) continue;
     let s = 0; for (const [k, w] of topicKeys(x)) if (mine.has(k)) s += Math.max(w, mine.get(k));
-    if (s >= 2) out.push({...e, sc:s, va:viewsAt(x._pts ||= histOf(x), age)}); // aspoň 2 společná slova / 1 brawler / formát
+    pool.push({...e, sc:s, days:Math.abs(p - p0) / 864e5});
   }
-  return out.sort((a, b) => b.sc - a.sc || (b.va || 0) - (a.va || 0)).slice(0, max);
+  const byT = [...pool].sort((a, b) => b.sc - a.sc || (b.x.views || 0) - (a.x.views || 0)).slice(0, 50);
+  const byV = [...pool].sort((a, b) => (b.x.views || 0) - (a.x.views || 0)).slice(0, 40);
+  return [...new Map([...byT, ...byV].map(e => [e.x.id, e])).values()].sort((a, b) => b.sc - a.sc || a.days - b.days);
+}
+// vektory miniatur (CLIP) – jen v paměti na tuhle návštěvu; podruhé otevřené porovnání je hned
+const EMB = new Map();
+async function embOf(id) {
+  if (EMB.has(id)) return EMB.get(id);
+  const e = await embed(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`); EMB.set(id, e); return e;
 }
 function showHistory(it) {
   const pts = histOf(it), rows =pts.slice(1).map((p, i) => { const prev = pts[i]; const dh = (p[0] - prev[0]) / 3600e3;
@@ -4564,21 +4626,23 @@ function showHistory(it) {
   let band = [], rankAll = [];
   const rkRow = (x, i) => `<div class="rankrow${x.me ? ' me' : ''}${x.v == null ? ' nodata' : ''}"${x.me ? '' : ` data-rid="${esc(x.it.id)}"`}><b>${x.v == null ? '–' : i + 1 + '.'}</b><img src="https://i.ytimg.com/vi/${esc(x.it.id)}/mqdefault.jpg" alt="" loading="lazy"><span class="rt" title="${esc(x.it.t)}" data-orig="${esc(x.it.t)}">${esc(trT(x.it.t))}</span><span class="rv"${x.v == null ? ` title="Graf tohohle videa do ${esc(ageTxt)} po zveřejnění nesahá – nezapočítané"` : x.est ? ` title="≈ odhad: první měření až ${esc(ago(x.T / 3600e3).replace('před ', ''))} po zveřejnění (robot ho našel pozdě) – dopočítané podle toho, jak v prvních hodinách rostla ostatní videa kanálu"` : ''}>${x.v == null ? 'bez grafu' : (x.est ? '≈ ' : '') + n(x.v)}</span>
     ${x.me || x.v == null ? '' : `<button data-rankhist="${i}" title="Porovnat v grafu (modrá čára) – znovu kliknout = schovat">📈</button>`}<button class="rkplay" data-rankplay="${esc(x.it.id)}" title="Pustit tady v okně">▶</button><a class="rkplay" href="${ytUrl(x.it.id)}" target="_blank" rel="noopener" title="Otevřít na YouTube">↗</a></div>`;
+  // ⚖️ (29/11) porovnání je schované – tlačítko VEDLE pořadí X/10, po kliknutí se ukáže
+  const cmpBtn = '<button class="cmpopen" data-cmpopen title="Porovnat graf s jiným videem – podobná videa (podle miniatury) nebo jakékoli">⚖️ Porovnat</button>';
   function rankParts(loading) {
     band = []; rankAll = [];
-    if (loading) return `<div class="row"><span class="ch">⏳ Načítám posledních 10 videí kanálu z YouTube…</span></div>`;
+    if (loading) return `<div class="row"><span class="ch">⏳ Načítám posledních 10 videí kanálu z YouTube…</span>${cmpBtn}</div>`;
     const peers = channelPeers(it); band = peerBand(pts, peers);
-    if (!peers.length) return '';
+    if (!peers.length) return `<div class="row">${cmpBtn}</div>`;
     // ≈ = video se začalo měřit až později (výpadek / pozdě nalezené) → dopočítané podle křivky ostatních videí kanálu
     const vs = peers.map(p => { const r = viewsAtEst(p.pts, age, peers); return {it:p.it, v:r ? r.v : null, est:!!r?.est, T:r?.T, pts:p.pts}; });
     const cmp = vs.filter(p => p.v != null), none = vs.filter(p => p.v == null), nEst = cmp.filter(p => p.est).length;
-    if (!cmp.length) return `<div class="row"><span class="ch" title="Ostatní videa nemají měření z prvních ${esc(ageTxt)} po zveřejnění – nová videa sledovaných kanálů se měří od vydání, takže žebříček se postupně zaplní">📊 posledních ${peers.length} videí kanálu zatím nemá graf z prvních ${esc(ageTxt)}</span></div>`;
+    if (!cmp.length) return `<div class="row"><span class="ch" title="Ostatní videa nemají měření z prvních ${esc(ageTxt)} po zveřejnění – nová videa sledovaných kanálů se měří od vydání, takže žebříček se postupně zaplní">📊 posledních ${peers.length} videí kanálu zatím nemá graf z prvních ${esc(ageTxt)}</span>${cmpBtn}</div>`;
     const all = [...cmp, {it, v:pts[pts.length - 1][1], me:true}].sort((a, b) => b.v - a.v);
     // první = 1/10, poslední = 10/10, mezi tím rovnoměrně (dřív ↑(pořadí/počet×10) → 1. z 5 vyšlo jako 2/10)
     const pos = all.findIndex(x => x.me) + 1, score = all.length <= 1 ? 1 : 1 + Math.round((pos - 1) / (all.length - 1) * 9);
     rankAll = all;
     const tip = `Pořadí mezi posledními ${peers.length} Brawl videi kanálu podle zhlédnutí ${ageTxt} po zveřejnění (jako v YouTube Studiu)${nEst ? ` – u ${nEst} (≈) je číslo dopočítané, začala se měřit až později` : ''}${none.length ? ` – ${none.length} graf do tohohle stáří nemá, nezapočítaná` : ''}. Klikni pro seznam.`;
-    return `<div class="row"><button class="rankbtn r${score <= 3 ? 'good' : score >= 8 ? 'bad' : 'mid'}" data-rank title="${esc(tip)}">🏅 ${score}/10 · ${pos}. z ${all.length}</button></div>
+    return `<div class="row"><button class="rankbtn r${score <= 3 ? 'good' : score >= 8 ? 'bad' : 'mid'}" data-rank title="${esc(tip)}">🏅 ${score}/10 · ${pos}. z ${all.length}</button>${cmpBtn}</div>
       <div class="ranklist" hidden><div class="ch">Posledních ${peers.length} videí kanálu – zhlédnutí ${esc(ageTxt)} po zveřejnění:</div>
       ${all.map(rkRow).join('')}${none.map(x => rkRow(x)).join('')}</div>`;
   }
@@ -4590,8 +4654,8 @@ function showHistory(it) {
     <h3 data-orig="${esc(it.t)}">📈 ${esc(trT(it.t))}</h3><div class="ch">${it.chId ? `<button class="subsbtn" data-histch title="Statistiky kanálu a úspěchy jeho videí">👥 ${esc(it.ch)}</button>` : esc(it.ch)} · ${n(it.views)} zhlédnutí ·${pts.length - 1} ${pts.length - 1 === 1 ? 'měření' : 'měření'}${pts.length <= 3 ? ' – víc bodů přibude s každou obnovou (na všech zařízeních)' : ''}</div>
     <div class="rankbox">${rankHtml}</div>
     <div class="cmpkey" hidden></div><div class="histchart"></div>
-    <div class="cmpbox"><div class="cmphead"><b>⚖️ Porovnat s jiným videem</b> <span class="ch">– ➕ přidá video do grafu jako další čáru (až 5)</span></div>
-      <div class="row"><span class="seg"><button data-cmptab="topic" class="on">🌍 Stejné téma v zahraničí</button><button data-cmptab="search">🔎 Jakékoli video</button></span></div>
+    <div class="cmpbox" hidden><div class="cmphead"><b>⚖️ Porovnat s jiným videem</b> <span class="ch">– ➕ přidá video do grafu jako další čáru (až 5)</span></div>
+      <div class="row"><span class="seg"><button data-cmptab="topic" class="on" title="Videa z jiných kanálů (i ze zahraničí) se stejným tématem – hlavně podle podobné MINIATURY (AI), jen ze stejné doby (±30 dní)">🖼️ Podobná videa</button><button data-cmptab="search">🔎 Jakékoli video</button></span></div>
       <div class="search cmpsearch" hidden><input data-cmpq placeholder="Název, kanál, nebo odkaz z YouTube…"></div>
       <div class="cmplist ranklist"><span class="ch">⏳ Hledám videa na stejné téma…</span></div></div>
     <table class="histtab"><tr><th>Kdy</th><th>Od zveřejnění</th><th>Zhlédnutí</th><th>Přírůstek</th><th>Rychlost</th></tr>${rows.join('')}</table></div><div class="rankplayer" hidden></div></div>`;
@@ -4603,6 +4667,9 @@ function showHistory(it) {
     if (ca) { const v = allVideos().get(ca.dataset.cmpadd); if (v) toggleCmp({...v.x, c:v.c}, v.x._pts ||= histOf(v.x)); return; }
     const cd = e.target.closest('[data-cmpdel]'); if (cd) { cmps = cmps.filter(c => c.id !== cd.dataset.cmpdel); afterCmp(); return; }
     const cm = e.target.closest('[data-cmpmode]'); if (cm) { mode = cm.dataset.cmpmode; mount(); return; }
+    // ⚖️ Porovnat (vedle X/10): ukázat / schovat porovnání; podobná videa se začnou hledat až teď
+    if (e.target.closest('[data-cmpopen]')) { const box = ov.querySelector('.cmpbox'); box.hidden = !box.hidden; markCmpBtn();
+      if (!box.hidden) { if (!cmpStarted) { cmpStarted = true; paintCmp(); startSim(); } box.scrollIntoView({block:'nearest', behavior:'smooth'}); } return; }
     const ct = e.target.closest('[data-cmptab]');
     if (ct) { tab = ct.dataset.cmptab; ov.querySelectorAll('[data-cmptab]').forEach(b => b.classList.toggle('on', b === ct));
       ov.querySelector('.cmpsearch').hidden = tab !== 'search'; paintCmp(); if (tab === 'search') ov.querySelector('[data-cmpq]').focus(); return; }
@@ -4642,7 +4709,7 @@ function showHistory(it) {
     if (box.contains(pl)) box.after(pl);
     box.innerHTML = rankParts(false);
     if (open && box.querySelector('.ranklist')) box.querySelector('.ranklist').hidden = false;
-    markSel(); mount(); trIn(box);
+    markSel(); markCmpBtn(); mount(); trIn(box);
   };
   if (it.chId && !uplFresh) uplFetch(it.chId).catch(e => console.warn('posledních 10 videí', e)).then(() => { if (ov.isConnected) paintRank(); });
   // ⚖️ (29/11) POROVNÁNÍ s jakýmkoli videem: až 5 dalších čar (z žebříčku kanálu, stejné téma v zahraničí, hledání)
@@ -4684,14 +4751,31 @@ function showHistory(it) {
     paintKey();
   }
   mount();
-  // 🌍 stejné téma v zahraničí (hned po otevření) / 🔎 jakékoli video, které stránka zná – jen videa s grafem jde přidat
+  // 🖼️ podobná videa (hlavně podle MINIATURY – AI) / 🔎 jakékoli video, které stránka zná – jen videa s grafem jde přidat
+  let cmpStarted = false, simMsg = '';
+  function markCmpBtn() { const open = !ov.querySelector('.cmpbox')?.hidden; ov.querySelectorAll('[data-cmpopen]').forEach(b => b.classList.toggle('on', open)); }
   const cmpRow = e => { const x = e.x, on = cmps.find(k => k.id === x.id), va = e.g ? viewsAt(x._pts ||= histOf(x), age) : null;
-    return `<div class="rankrow cmprow${on ? ' sel' : ''}${e.g ? '' : ' nodata'}" data-rid="${esc(x.id)}"${on ? ` style="--cc:${on.col}"` : ''}><img src="https://i.ytimg.com/vi/${esc(x.id)}/mqdefault.jpg" alt="" loading="lazy"><span class="rt" title="${esc(x.t)}" data-orig="${esc(x.t)}">${esc(trT(x.t))}</span><span class="ch cmpch">${e.c ? flag(e.c) : ''}${esc(x.ch || '')}</span><span class="rv" title="${e.g ? `Zhlédnutí ${esc(ageTxt)} po zveřejnění (stejné stáří jako tohle video)` : 'Stránka tohle video neměřila – graf nemá'}">${!e.g ? 'bez grafu' : va != null ? n(va) : 'kratší graf'}</span>${e.g ? `<button data-cmpadd="${esc(x.id)}" title="Přidat do grafu jako další čáru / odebrat">${on ? '✔' : '➕'}</button>` : ''}<button class="rkplay" data-rankplay="${esc(x.id)}" title="Pustit tady v okně">▶</button><a class="rkplay" href="${ytUrl(x.id)}" target="_blank" rel="noopener" title="Otevřít na YouTube">↗</a></div>`; };
+    return `<div class="rankrow cmprow${on ? ' sel' : ''}${e.g ? '' : ' nodata'}" data-rid="${esc(x.id)}"${on ? ` style="--cc:${on.col}"` : ''}><img src="https://i.ytimg.com/vi/${esc(x.id)}/mqdefault.jpg" alt="" loading="lazy"><span class="rt" title="${esc(x.t)}" data-orig="${esc(x.t)}">${esc(trT(x.t))}</span>${e.sim > 0 ? `<span class="simb${e.sim >= .85 ? ' hi' : ''}" title="Jak moc je miniatura podobná té tvojí (AI)">🖼️ ${Math.round(e.sim * 100)} %</span>` : ''}<span class="ch cmpch">${e.c ? flag(e.c) : ''}${esc(x.ch || '')}${e.days != null ? ` · ${new Date(x.pub).getDate()}. ${new Date(x.pub).getMonth() + 1}.` : ''}</span><span class="rv" title="${e.g ? `Zhlédnutí ${esc(ageTxt)} po zveřejnění (stejné stáří jako tohle video)` : 'Stránka tohle video neměřila – graf nemá'}">${!e.g ? 'bez grafu' : va != null ? n(va) : 'kratší graf'}</span>${e.g ? `<button data-cmpadd="${esc(x.id)}" title="Přidat do grafu jako další čáru / odebrat">${on ? '✔' : '➕'}</button>` : ''}<button class="rkplay" data-rankplay="${esc(x.id)}" title="Pustit tady v okně">▶</button><a class="rkplay" href="${ytUrl(x.id)}" target="_blank" rel="noopener" title="Otevřít na YouTube">↗</a></div>`; };
+  // pořadí: podobnost miniatury (hlavní), k tomu společná slova / brawleři, a čím dál od data videa, tím hůř
+  const simScore = e => (e.sim ?? .5) + .015 * Math.min(e.sc, 6) - .003 * Math.max(0, e.days - 7);
+  async function startSim() {
+    const cands = TOPIC ??= similarCands(it); if (!cands.length) return;
+    if (AI.failed) { simMsg = '🤖 AI miniatur se nespustila – řazeno jen podle názvů.'; paintCmp(); return; }
+    let base, done = 0;
+    try { simMsg = '🤖 Spouštím AI, která porovná miniatury…'; paintCmp(); await aiInit(); base = await embOf(it.id); }
+    catch { simMsg = '🤖 AI miniatur se nespustila – řazeno jen podle názvů.'; paintCmp(); return; }
+    for (const e of cands) {
+      if (!ov.isConnected) return;
+      if (e.sim == null) { try { e.sim = dot(base, await embOf(e.x.id)); } catch { e.sim = 0; } }
+      if (++done % 5 === 0 || done === cands.length) { simMsg = done < cands.length ? `🤖 Porovnávám miniatury… ${done}/${cands.length}` : ''; cands.sort((a, b) => simScore(b) - simScore(a)); if (tab === 'topic') paintCmp(); }
+    }
+  }
   function paintCmp() {
     const box = ov.querySelector('.cmplist'); if (!box) return;
     let list;
-    if (tab === 'topic') { TOPIC ??= topicMatches(it); list = TOPIC;
-      if (!list.length) { box.innerHTML = '<span class="ch">Na stejné téma jsem v zahraničí nic s grafem nenašel – zkus 🔎 Jakékoli video.</span>'; return; } }
+    if (tab === 'topic') { TOPIC ??= similarCands(it); list = TOPIC.slice(0, 20);
+      if (!list.length) { box.innerHTML = '<span class="ch">Z jiných kanálů ze stejné doby (±30 dní) stránka nemá žádné video s grafem – zkus 🔎 Jakékoli video.</span>'; return; }
+      box.innerHTML = (simMsg ? `<div class="ch">${simMsg}</div>` : '<div class="ch">Seřazeno podle podobnosti miniatury (AI) a názvu, jen videa ±30 dní od tohohle.</div>') + list.map(cmpRow).join(''); trIn(box); return; }
     else {
       const id = ytIds(cq)[0], words = fold(cq).split(/\s+/).filter(w => w.length > 1 && !/^https?:/.test(w));
       if (!id && !words.length) { box.innerHTML = '<span class="ch">Napiš část názvu nebo kanálu (i česky – hledá se i v přeložených názvech), nebo vlož odkaz na video.</span>'; return; }
@@ -4701,7 +4785,6 @@ function showHistory(it) {
     }
     box.innerHTML = list.map(cmpRow).join(''); trIn(box);
   }
-  setTimeout(() => { if (ov.isConnected) paintCmp(); }, 40);
   // najetí myší (nebo prstem) na graf: svislá čára + přesný počet zhlédnutí v tu chvíli (mezi měřeními dopočítaný)
   function hover(svg, lines, t1) {
   const v1 = Math.max(1, ...pts.map(p => p[1]), ...band.map(b => b[3]), ...lines.flatMap(l => l.pts.map(p => p[1])));
@@ -4764,86 +4847,312 @@ async function chFetch(chId, more) {
   }
   return e;
 }
+// (29/11) bublina u grafů kanálu – stejný vzhled jako ve Výrobě (#sttip), ale vlastní prvek (Výroba svou bublinu schovává)
+function chTipEl() { let el = document.getElementById('chtip'); if (!el) { el = document.createElement('div'); el.id = 'chtip'; document.body.append(el); } return el; }
 function showChannel(from) {
-  const chId = from.chId, c = from.c || C(S.country);
-  const V = {e:CHFULL[chId] || null, err:'', busy:false, type:'all', sort:'new', map:new Map()};
+  const chId = from.chId, c = from.c || C(S.country), DAY = 864e5, HCOV = (HIST_DAYS - 1) * DAY; // grafy videí sahají 44 dní zpět
+  // range: 7 / 28 / 90 / 365 / all / custom (od–do) · metric = co ukazuje hlavní graf (karta nahoře, jako v YouTube Studiu)
+  const V = {e:CHFULL[chId] || null, err:'', busy:false, msg:'', type:'all', sort:'new', range:'28', from:'', to:'', metric:'views', bk:null, lim:60, map:new Map(), tips:{}, cw:600};
   const ov = document.createElement('div'); ov.className = 'histov';
   ov.innerHTML = `<div class="histbox chbox"><button class="histx" title="Zavřít">✖</button><div class="chbody"></div></div>`;
   document.body.append(ov);
   const isBrawl = x => !otherGame(x) && (!x.cand || candOk(x)) && notBlocked(x);
   const med = l => l.length ? quant(l.map(x => x.views || 0).sort((a, b) => a - b), .5) : null;
   const isShort = x => x.short ?? (x.dur > 0 && x.dur <= 180);
-  // videa kanálu: z YouTube (všechna nahraná), jinak co stránka zná (jen Brawl, ze všech států a archivu)
-  const list = () => {
-    const raw = V.e?.items?.length ? V.e.items : [...allVideos().values()].filter(e => e.x.chId === chId).map(e => ({...e.x, c:e.c})).sort((a, b) => new Date(b.pub) - new Date(a.pub));
-    return raw.map(x => { const y = x.ageH != null && x.c ? x : enrich(x, x.c || c); V.map.set(y.id, y); return y; });
-  };
-  // „× obvyklého“: proti mediánu videí kanálu stejného typu starších 2 dnů (čerstvá ještě rostou → bez čísla)
-  const relOf = all => { const now = Date.now(), m = {s:med(all.filter(x => isShort(x) && now - new Date(x.pub) > 2 * 864e5)), l:med(all.filter(x => !isShort(x) && now - new Date(x.pub) > 2 * 864e5))};
-    return x => { const mm = m[isShort(x) ? 's' : 'l']; return mm && now - new Date(x.pub) > 2 * 864e5 ? (x.views || 0) / Math.max(mm, 100) : null; }; };
-  const tile = (ic, v, l, tip = '') => `<div class="chtile"${tip ? ` title="${esc(tip)}"` : ''}><b>${v}</b><span>${ic} ${l}</span></div>`;
+  const pubT = x => +new Date(x.pub);
+  // 🔴 živě = přenos (YouTube u videa hlásí liveStreamingDetails – bohužel i u premiér)
+  const kind = x => (x.live ?? LIVE_RX.test(x.t || '')) ? 'live' : isShort(x) ? 'short' : 'video';
+  const KD = {video:{ic:'🎬', l:'Videa', one:'Typické video', n:'videí', f:['video', 'videa', 'videí'], col:'var(--accent)'}, short:{ic:'📱', l:'Shorts', one:'Typický short', n:'shorts', f:['short', 'shorty', 'shorts'], col:'var(--blue)'}, live:{ic:'🔴', l:'Živě', one:'Typický stream', n:'streamů', f:['stream', 'streamy', 'streamů'], col:'var(--hot)'}};
+  const pl = (q, f) => f[q === 1 ? 0 : q >= 2 && q <= 4 ? 1 : 2];
+  // „typicky“ = medián zhlédnutí videí starších 7 dní (ta už skoro nerostou); když jich je málo, starších 2 dnů
+  const typ = l => { const now = Date.now(); let s = l.filter(x => now - pubT(x) >= 7 * DAY); if (s.length < 3) s = l.filter(x => now - pubT(x) >= 2 * DAY); return s.length ? med(s) : null; };
+  const nn = v => v == null ? '–' : n(v);
   const dec = x => x >= 10 ? String(Math.round(x)) : x.toFixed(1).replace('.', ',');
-  function bars(all, rel) {
-    const l = all.slice(0, 60).reverse(); if (l.length < 2) return '';
-    const W = 600, H = 120, bw = W / l.length, mx = Math.max(1, ...l.map(x => x.views || 0)), y = v => H - 2 - Math.sqrt((v || 0) / mx) * (H - 8);
-    const mv = med(l), ym = mv ? y(mv) : null;
-    return `<div class="chbars"><div class="ch">📊 Úspěchy posledních ${l.length} videí (vlevo nejstarší) – <span class="chk hot">■</span> 2× víc než obvykle · <span class="chk acc">■</span> video · <span class="chk blu">■</span> short · <span class="chk mut">■</span> není Brawl · klik = graf</div>
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="chbarsvg">${l.map((x, i) => { const r = rel(x), col = !isBrawl(x) ? 'var(--muted)' : r != null && r >= 2 ? 'var(--hot)' : isShort(x) ? 'var(--blue)' : 'var(--accent)';
-        return `<rect data-chv="${esc(x.id)}" x="${(i * bw + bw * .12).toFixed(1)}" y="${y(x.views).toFixed(1)}" width="${(bw * .76).toFixed(1)}" height="${(H - 2 - y(x.views)).toFixed(1)}" rx="1.5" fill="${col}" opacity="${isBrawl(x) ? .95 : .45}"><title>${esc(x.t)}\n${n(x.views)} zhlédnutí · ${ago(x.ageH)}${r != null ? ` · ${dec(r)}× obvyklého` : ''}</title></rect>`; }).join('')}
-        ${ym != null ? `<line x1="0" x2="${W}" y1="${ym.toFixed(1)}" y2="${ym.toFixed(1)}" stroke="currentColor" stroke-dasharray="4 4" opacity=".45" vector-effect="non-scaling-stroke"><title>medián ${n(mv)}</title></line>` : ''}</svg></div>`;
+  const arrow = (a, b, what = 'předchozímu stejně dlouhému období') => { if (a == null || !b) return ''; const p = Math.round((a / b - 1) * 100), t = ` title="proti ${what}"`;
+    return p >= 10 ? `<span class="arr up"${t}>↑ +${p} %</span>` : p <= -10 ? `<span class="arr dn"${t}>↓ ${p} %</span>` : `<span class="arr eq"${t}>→ ${p >= 0 ? '+' : ''}${p} %</span>`; };
+  const fmtD = t => { const d = new Date(t); return `${d.getDate()}. ${d.getMonth() + 1}.`; };
+  const MON = t => new Date(t).toLocaleString('cs', {month:'long', year:'numeric'}), MONS = t => new Date(t).toLocaleString('cs', {month:'short'});
+  const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+  // videa kanálu: z YouTube (všechna nahraná) + co stránka zná (to má i grafy); bez YouTube jen to, co zná
+  const list = () => {
+    const yt = V.e?.items || [], oldest = yt.length ? pubT(yt[yt.length - 1]) : 0;
+    const loc = [...allVideos().values()].filter(e => e.x.chId === chId && (!yt.length || V.e.done || pubT(e.x) >= oldest)).map(e => ({...e.x, c:e.c}));
+    const by = new Map(); for (const x of [...loc, ...yt]) { const o = by.get(x.id); if (!o || (x.st || 0) >= (o.st || 0)) by.set(x.id, x); }
+    return [...by.values()].map(x => { const y = x.ageH != null && x.c ? x : enrich(x, x.c || c); V.map.set(y.id, y); return y; }).sort((a, b) => pubT(b) - pubT(a));
+  };
+  function rangeOf(all) {
+    const end = new Date(); end.setHours(0, 0, 0, 0); const b = +end + DAY;
+    if (V.range === 'custom' && V.from) { let a = +new Date(V.from + 'T00:00'), z = V.to ? +new Date(V.to + 'T00:00') + DAY : b; if (z <= a) { const t = a; a = z - DAY; z = t + DAY; } return {a, b:Math.min(z, b)}; }
+    if (V.range === 'all') { const o = new Date(all.length ? pubT(all[all.length - 1]) : Date.now() - 28 * DAY); o.setHours(0, 0, 0, 0); return {a:+o, b}; }
+    return {a:b - +V.range * DAY, b};
   }
-  const row = (x, rel) => { const r = rel(x), pts = x._pts ||= histOf(x), b = isBrawl(x);
+  // úseky grafu: do měsíce po dnech, do ~4 měsíců po týdnech, jinak po měsících
+  function buckets(a, b) {
+    const len = b - a, unit = len <= 32 * DAY ? 'day' : len <= 140 * DAY ? 'week' : 'month', bk = [], d = new Date(a);
+    d.setHours(0, 0, 0, 0); if (unit === 'week') d.setDate(d.getDate() - (d.getDay() + 6) % 7); if (unit === 'month') d.setDate(1);
+    while (+d < b && bk.length < 400) { const s = +d; if (unit === 'day') d.setDate(d.getDate() + 1); else if (unit === 'week') d.setDate(d.getDate() + 7); else d.setMonth(d.getMonth() + 1); bk.push({a:s, b:+d}); }
+    return {unit, bk};
+  }
+  const bkLabel = (x, unit) => { const d = new Date(x.a); return unit === 'hour' ? `${DOW[d.getDay()]} ${d.getHours()}:00–${d.getHours() + 1}:00` : unit === 'day' ? `${DOW[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.` : unit === 'week' ? `týden ${fmtD(x.a)}–${fmtD(x.b - DAY)}` : MON(x.a); };
+  // ≈ zhlédnutí získaná v každém úseku: přírůstek mezi dvěma měřeními videa se rozdělí podle času
+  // (jen videa, která stránka měří – zhruba mladší 30 dní; maxGap = delší mezery mezi měřeními vynechat)
+  function gains(items, bk, maxGap = Infinity) {
+    const tot = bk.map(() => 0), per = [];
+    if (!bk.length) return {tot, per};
+    for (const x of items) {
+      const p = x._pts ||= histOf(x); if (p.length < 2) continue; let g = null;
+      for (let i = 1; i < p.length; i++) {
+        const ta = p[i - 1][0], tb = p[i][0], d = p[i][1] - p[i - 1][1];
+        if (d <= 0 || tb <= ta || tb - ta > maxGap || tb <= bk[0].a || ta >= bk[bk.length - 1].b) continue;
+        let k = 0; while (k < bk.length - 1 && bk[k].b <= ta) k++;
+        for (; k < bk.length && bk[k].a < tb; k++) { const s = Math.max(ta, bk[k].a), e = Math.min(tb, bk[k].b); if (e > s) { const v = d * (e - s) / (tb - ta); tot[k] += v; (g ||= bk.map(() => 0))[k] += v; } }
+      }
+      if (g) per.push({x, g});
+    }
+    return {tot, per};
+  }
+  // ---- bublina (najetí myší / ťuk): celkem + každé video s náhledem, jako ve Výrobě ----
+  function tipHtml(cd, k) {
+    const x = cd.bk[k], head = cd.unit === 'hod' ? `${k}:00–${k + 1}:00` : bkLabel(x, cd.unit);
+    const row = (y, val, p) => `<div class="ttr ttv"><img src="https://i.ytimg.com/vi/${esc(y.id)}/mqdefault.jpg" alt=""><span>${KD[kind(y)].ic} ${esc(trT(y.t))}</span><b>${val}</b><u><s style="width:${Math.max(2, p)}%;background:${KD[kind(y)].col}"></s></u></div>`;
+    const up = cd.all.filter(y => pubT(y) >= x.a && pubT(y) < x.b);
+    if (cd.type === 'hod') return `<div class="tth"><span>${head}</span><b>≈ ${n(cd.vals[k])}/h</b></div><div class="ch">průměr za posledních 7 dní (jen videa, která stránka měří)</div>`;
+    if (cd.type === 'gain') {
+      const tot = cd.vals[k] || 0, per = cd.per.map(p => [p.x, p.g[k]]).filter(p => p[1] >= 1).sort((p, q) => q[1] - p[1]);
+      return `<div class="tth"><span>${head}</span><b>${tot >= 1 ? '≈ ' + n(tot) : '—'}</b></div>${per.length ? per.slice(0, 7).map(([y, v]) => row(y, n(v), v / tot * 100)).join('') + (per.length > 7 ? `<div class="ttsep">+ dalších ${per.length - 7} videí</div>` : '') : '<div class="ch">V tu dobu stránka nic neměřila.</div>'}
+        ${up.length ? `<div class="ttsep">vydal</div>${up.map(y => `<div class="ttup">${KD[kind(y)].ic} ${esc(trT(y.t))}</div>`).join('')}` : ''}`;
+    }
+    const l = (cd.kind ? up.filter(y => kind(y) === cd.kind) : up).sort((p, q) => (q.views || 0) - (p.views || 0)), vmax = Math.max(1, ...l.map(y => y.views || 0));
+    const hv = cd.kind ? (cd.vals[k] != null ? 'typicky ' + n(cd.vals[k]) : '—') : `${l.length} ${l.length === 1 ? 'video' : l.length > 1 && l.length < 5 ? 'videa' : 'videí'}`;
+    return `<div class="tth"><span>${head}</span><b>${hv}</b></div>${l.length ? l.slice(0, 8).map(y => row(y, n(y.views), (y.views || 0) / vmax * 100)).join('') + (l.length > 8 ? `<div class="ttsep">+ dalších ${l.length - 8}</div>` : '') : '<div class="ch">Nic nevydal.</div>'}`;
+  }
+  function tipShow(cd, k, cx, cy, below) {
+    const el = chTipEl(), html = tipHtml(cd, k), was = el.classList.contains('show');
+    if (el._h !== html) { el.innerHTML = html; el._h = html; }
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let L = below ? cx - w / 2 : cx + 18, T = below ? cy + 10 : cy - h / 2;
+    if (!below && L + w > innerWidth - 8) L = cx - w - 18;
+    L = Math.max(8, Math.min(L, innerWidth - w - 8)); T = Math.max(8, Math.min(T, innerHeight - h - 8));
+    if (!was) { el.style.transition = 'none'; el.style.transform = `translate(${L}px,${T + 6}px)`; el.offsetWidth; el.style.transition = ''; }
+    el.style.transform = `translate(${L}px,${T}px)`; el.classList.add('show');
+    ov.querySelectorAll('.chsvg .on, .chday.on').forEach(e => e.classList.remove('on'));
+    ov.querySelectorAll(`[data-tip="${cd.id}"] [data-k="${k}"]`).forEach(e => e.classList.add('on'));
+  }
+  function tipHide() { document.getElementById('chtip')?.classList.remove('show'); ov.querySelectorAll('.chsvg .on, .chday.on').forEach(e => e.classList.remove('on')); }
+  const tipAt = (e) => { // který úsek je pod myší / prstem
+    const el = e.target.closest?.('[data-tip]'), cd = el && V.tips[el.dataset.tip]; if (!cd) return null;
+    const kk = e.target.closest?.('[data-k]'); if (kk) return {cd, k:+kk.dataset.k};
+    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * cd.W, k = Math.floor((x - cd.L) / cd.bw);
+    return k >= 0 && k < cd.bk.length ? {cd, k} : null;
+  };
+  ov.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const t = tipAt(e); t ? tipShow(t.cd, t.k, e.clientX, e.clientY) : tipHide(); });
+  ov.addEventListener('pointerleave', tipHide);
+  ov.querySelector('.histbox').addEventListener('scroll', tipHide, {passive:true});
+  // šedé pásmo „typicky“ u malých grafů videí: předchozích 10 videí kanálu stejného typu s grafem (jako na kartách)
+  const bandOf = (x, all) => { const p = x._pts ||= histOf(x); if (p.length < 3) return [];
+    const k = kind(x), same = all.filter(y => y.id !== x.id && kind(y) === k && (y._pts ||= histOf(y)).length >= 3);
+    const peers = same.filter(y => pubT(y) < pubT(x)).slice(0, 10); // all je od nejnovějšího → prvních 10 starších = předchozích 10
+    if (peers.length < 10) peers.push(...same.filter(y => pubT(y) >= pubT(x)).slice(-(10 - peers.length)));
+    return peers.length >= PEER_MIN ? peerBand(p, peers.map(y => ({pts:y._pts})), 16) : []; };
+  // „× obvyklého“: proti typickému videu kanálu stejného typu (čerstvá videa ještě rostou → bez čísla)
+  const relOf = all => { const now = Date.now(), m = {}; for (const k in KD) m[k] = typ(all.filter(x => kind(x) === k));
+    return x => { const mm = m[kind(x)]; return mm && now - pubT(x) > 2 * DAY ? (x.views || 0) / Math.max(mm, 100) : null; }; };
+  const row = (x, rel, all) => { const r = rel(x), pts = x._pts ||= histOf(x), b = isBrawl(x);
     return `<div class="chrow${b ? '' : ' nob'}" data-id="${esc(x.id)}">
       <button class="chth" data-chplay="${esc(x.id)}" title="Pustit tady"><img src="https://i.ytimg.com/vi/${esc(x.id)}/mqdefault.jpg" alt="" loading="lazy"><span class="dur">${dur(x.dur)}</span></button>
       <div class="chinfo"><a class="title" href="${ytUrl(x.id)}" target="_blank" rel="noopener" title="${esc(x.t)}" data-orig="${esc(x.t)}">${esc(trT(x.t))}</a>
-        <div class="ch"><b>${n(x.views)}</b> zhl. · ${ago(x.ageH)}${isShort(x) ? ' · 📱' : ''}${r != null ? ` · <b class="${r >= 2 ? 'hotx' : r < .5 ? 'lowx' : ''}">${dec(r)}× obvyklého</b>` : ' · 🆕 ještě roste'}${b ? '' : ' · <span title="Stránka ho mezi Brawl videa nepočítá">není Brawl</span>'}</div></div>
-      <button class="chgraph" data-chhist="${esc(x.id)}" title="Velký graf zhlédnutí, porovnání a pořadí mezi posledními 10 videi kanálu">${pts.length >= 3 ? histSvg(pts, 120, 34) : '<span class="ch">bez grafu</span>'}<span>📈</span></button></div>`; };
+        <div class="ch"><b>${n(x.views)}</b> zhl. · ${fmtD(pubT(x))} (${ago(x.ageH)}) · ${KD[kind(x)].ic}${r != null ? ` · <b class="${r >= 2 ? 'hotx' : r < .5 ? 'lowx' : ''}">${dec(r)}× obvyklého</b>` : ' · 🆕 ještě roste'}${b ? '' : ' · <span title="Stránka ho mezi Brawl videa nepočítá">není Brawl</span>'}</div></div>
+      <button class="chgraph" data-chhist="${esc(x.id)}" title="Velký graf zhlédnutí, porovnání a pořadí mezi posledními 10 videi kanálu (šedě = typicky u kanálu)">${pts.length >= 3 ? histSvg(pts, 120, 34, false, bandOf(x, all)) : '<span class="ch">bez grafu</span>'}<span>📈</span></button></div>`; };
   const seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-chf="${k}:${v}" class="${V[k] === v ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+  const card = (m, ic, label, val, arr, sub, tip) => `<button class="chcard${V.metric === m ? ' on' : ''}" data-chm="${m}" title="${esc(tip)}"><span class="cl">${ic} ${label}</span><b>${val}</b><span class="ca">${arr || '&nbsp;'}</span>${sub ? `<span class="cs">${sub}</span>` : ''}</button>`;
+  const inR = (l, r) => l.filter(x => pubT(x) >= r.a && pubT(x) < r.b);
+  // 📊 karty nahoře (jako záložky v YouTube Studiu) – hodnota za zvolené období + šipka proti předchozímu stejně dlouhému
+  function cards(all, R) {
+    const now = Date.now(), len = R.b - R.a, P = {a:R.a - len, b:R.a}, cur = inR(all, R), prev = inR(all, P), out = [];
+    const va = Math.max(R.a, now - HCOV), vb = Math.min(R.b, now), vg = vb > va ? gains(all, [{a:va, b:vb}]).tot[0] : 0;
+    const pv = P.a >= now - HCOV ? gains(all, [P]).tot[0] : null;
+    out.push(card('views', '👁', 'Zhlédnutí ≈', vg >= 1 ? n(vg) : '–', pv ? arrow(vg, pv) : '', va > R.a ? `jen posledních ${Math.round((vb - va) / DAY)} dní` : '', 'Kolik zhlédnutí kanál v období získal – odhad z videí, která stránka měří (zhruba mladší 30 dní; starší videa se neměří, takže skutečné číslo je o něco vyšší)'));
+    for (const k of ['video', 'short', 'live']) {
+      if (!all.some(x => kind(x) === k)) continue;
+      const l = cur.filter(x => kind(x) === k), lp = prev.filter(x => kind(x) === k), t = l.length ? typ(l) : null;
+      out.push(card(k, KD[k].ic, KD[k].one, nn(t), arrow(t, typ(lp)), `${l.length} ${pl(l.length, KD[k].f)}`, `Medián zhlédnutí – ${KD[k].l.toLowerCase()} vydaná v období (starší 7 dní, když jich je málo, starší 2 dnů)`));
+    }
+    out.push(card('uploads', '📤', 'Vydáno', String(cur.length), arrow(cur.length, prev.length), ['video', 'short', 'live'].map(k => { const m = cur.filter(x => kind(x) === k).length; return m ? `${KD[k].ic} ${m}` : ''; }).filter(Boolean).join(' · '), 'Kolik videí v období vydal'));
+    return `<div class="chcards">${out.join('')}</div>`;
+  }
+  // hlavní graf (jako v YouTube Studiu) + pod ním proužek: kdy co vydal (náhled + počet 🎬 / 📱 / 🔴)
+  function chart(all, R) {
+    const now = Date.now(), m = V.metric, a = m === 'views' ? Math.max(R.a, now - HCOV) : R.a, b = m === 'views' ? Math.min(R.b, now) : R.b;
+    if (b <= a) return '<div class="chmain"><div class="ch" style="padding:10px">Pro tohle období nejsou data.</div></div>';
+    const {unit, bk} = buckets(a, b), W = V.cw, H = 210, L = 50, Rr = 8, T = 10, B = 22, nb = bk.length, bw = (W - L - Rr) / nb;
+    const inB = (l, x) => l.filter(y => pubT(y) >= x.a && pubT(y) < x.b);
+    let vals, per = [];
+    if (m === 'views') ({tot:vals, per} = gains(all, bk));
+    else if (m === 'uploads') vals = bk.map(x => inB(all, x).length);
+    else vals = bk.map(x => { const l = inB(all.filter(y => kind(y) === m), x); return l.length ? med(l) : null; });
+    const mx = niceMax(Math.max(1, ...vals.map(v => v || 0))), Y = v => T + (H - T - B) * (1 - (v || 0) / mx), X = k => L + bw * (k + .5);
+    let ax = '';
+    for (let i = 0; i <= 4; i++) { const v = mx * i / 4, y = Y(v).toFixed(1); ax += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="currentColor" opacity=".08"/><text x="${L - 6}" y="${+y + 4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${n(v)}</text>`; }
+    const every = Math.max(1, Math.ceil(nb / (W < 450 ? 4 : 7)));
+    for (let k = 0; k < nb; k += every) ax += `<text x="${X(k).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${unit === 'month' ? MONS(bk[k].a) : fmtD(bk[k].a)}</text>`;
+    // průhledné sloupce přes celou výšku – najetí kamkoli nad den ukáže bublinu, zvýrazní se
+    let body = bk.map((x, k) => `<rect data-k="${k}" class="chhit" x="${(L + bw * k).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}"/>`).join('');
+    if (m === 'views') { const pts = vals.map((v, k) => `${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+      body += `<polygon points="${X(0).toFixed(1)},${Y(0)} ${pts} ${X(nb - 1).toFixed(1)},${Y(0)}" fill="var(--blue)" opacity=".16"/><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="2.4" stroke-linejoin="round"/>`; }
+    else if (m === 'uploads') body += bk.map((x, k) => { let y0 = Y(0); return ['video', 'short', 'live'].map(t => { const q = inB(all, x).filter(y => kind(y) === t).length; if (!q) return ''; const h = (H - T - B) * q / mx; y0 -= h; return `<rect x="${(L + bw * k + bw * .18).toFixed(1)}" y="${y0.toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${h.toFixed(1)}" fill="${KD[t].col}" pointer-events="none"/>`; }).join(''); }).join('');
+    else { body += vals.map((v, k) => v == null ? '' : `<rect x="${(L + bw * k + bw * .18).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${(Y(0) - Y(v)).toFixed(1)}" rx="2" fill="${KD[m].col}" pointer-events="none"/>`).join('');
+      const mm = med(all.filter(y => kind(y) === m && pubT(y) >= a && pubT(y) < b)); if (mm) body += `<line x1="${L}" x2="${W - Rr}" y1="${Y(mm).toFixed(1)}" y2="${Y(mm).toFixed(1)}" stroke="currentColor" stroke-dasharray="5 4" opacity=".5" pointer-events="none"><title>typicky ${n(mm)}</title></line>`; }
+    V.tips.main = {id:'main', type:m === 'views' ? 'gain' : 'pub', kind:m === 'views' || m === 'uploads' ? null : m, bk, unit, vals, per, all, L, bw, W};
+    const img = bw >= 30;
+    const strip = bk.map((x, k) => { const l = inB(all, x); if (!l.length) return '<span></span>';
+      const ct = {video:0, short:0, live:0}; l.forEach(y => ct[kind(y)]++); const best = l.reduce((p, q) => (q.views || 0) > (p.views || 0) ? q : p);
+      return `<button class="chday" data-k="${k}">${img ? `<img src="https://i.ytimg.com/vi/${esc(best.id)}/mqdefault.jpg" alt="" loading="lazy">` : ''}<span class="cnt">${ct.video ? `<i class="kv">${ct.video}</i>` : ''}${ct.short ? `<i class="ks">${ct.short}</i>` : ''}${ct.live ? `<i class="kl">${ct.live}</i>` : ''}</span></button>`; }).join('');
+    return `<div class="chmain"><svg class="chsvg" data-tip="main" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${ax}${body}</svg>
+      <div class="chstrip" data-tip="main" style="grid-template-columns:repeat(${nb},minmax(0,1fr));margin:0 ${Rr}px 0 ${L}px">${strip}</div>
+      <div class="ch chlegend">${m === 'views' ? '👁 ≈ zhlédnutí za ' + (unit === 'day' ? 'den' : unit === 'week' ? 'týden' : 'měsíc') : m === 'uploads' ? '📤 vydaná videa' : `${KD[m].ic} typické zhlédnutí vydaných ${KD[m].n} (čárkovaně = za celé období)`} · pod grafem kdy vydal: <i class="kv">●</i> video <i class="ks">●</i> short <i class="kl">●</i> živě (číslo = kolik) · najeď myší pro detail, klik = otevřít</div></div>`;
+  }
+  // 📆 po měsících: jak se mu dařilo (typické video / short / stream), kolik vydal, zhlédnutí
+  function monthsOf(all) {
+    const now = Date.now(), oldest = all.length ? pubT(all[all.length - 1]) : now, more = !V.e || !V.e.done, ms = [], d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0);
+    for (let i = 0; i < 12; i++) {
+      const a = +d, e = new Date(d); e.setMonth(e.getMonth() + 1); const b = +e;
+      if (b <= oldest && i) break;
+      const l = all.filter(x => pubT(x) >= a && pubT(x) < b), cov = Math.max(a, now - HCOV), end = Math.min(b, now);
+      const g = end > cov ? gains(all, [{a:cov, b:end}]).tot[0] : null;
+      ms.push({a, b, l, cur:i === 0, part:more && a < oldest, g, gDays:Math.max(0, (end - cov) / DAY), gFull:cov === a, views:l.reduce((s, x) => s + (x.views || 0), 0)});
+      d.setMonth(d.getMonth() - 1);
+    }
+    return ms; // nejnovější první
+  }
+  function monthsHtml(all) {
+    const ms = monthsOf(all); if (!ms.length || !all.length) return '';
+    const kinds = ['video', 'short', 'live'].filter(k => all.some(x => kind(x) === k));
+    const tk = (m, k) => { const l = m.l.filter(x => kind(x) === k); return l.length ? typ(l) : null; };
+    // hlavní typ = čeho za poslední 3 měsíce vydal nejvíc
+    const main = kinds.slice().sort((p, q) => ms.slice(0, 3).reduce((s, m) => s + m.l.filter(x => kind(x) === q).length, 0) - ms.slice(0, 3).reduce((s, m) => s + m.l.filter(x => kind(x) === p).length, 0))[0];
+    const cm = ms[0], pm = ms[1], tc = tk(cm, main), past = ms.slice(1, 4).map(m => tk(m, main)).filter(v => v != null).sort((p, q) => p - q), tp = past.length ? quant(past, .5) : null;
+    const r = tc != null && tp ? tc / tp : null;
+    const vd = r == null ? '⏳ Tento měsíc zatím málo videí na hodnocení' : r >= 1.15 ? '📈 Tento měsíc se mu daří' : r <= .85 ? '📉 Tento měsíc se mu moc nedaří' : '➡️ Tento měsíc jako obvykle';
+    const dayAvg = m => m && m.g != null && m.gDays >= 5 ? m.g / m.gDays : null;
+    const verdict = `<div class="chverdict"><span class="vd">${vd}</span>${r != null ? `<span>${KD[main].one.toLowerCase()} ${n(tc)} ${arrow(tc, tp, 'typickému z posledních 3 měsíců')}</span>` : ''}
+      ${cm.g != null ? `<span title="Odhad z videí, která stránka měří">👁 ≈ ${n(cm.g)} zhlédnutí od 1. ${new Date(cm.a).getMonth() + 1}. ${arrow(dayAvg(cm), dayAvg(pm), 'minulému měsíci (průměr za den)')}</span>` : ''}
+      <span title="Součet zhlédnutí videí vydaných tento měsíc">📤 vydal ${cm.l.length} · jejich zhlédnutí ${n(cm.views)} ${arrow(cm.views / Math.max(1, (Date.now() - cm.a) / DAY), pm ? pm.views / ((pm.b - pm.a) / DAY) : 0, 'minulému měsíci (na den)')}</span></div>`;
+    const chron = ms.slice().reverse();
+    const secs = kinds.map(k => {
+      const l = all.filter(x => kind(x) === k), vals = chron.map(m => tk(m, k)), mx = Math.max(1, ...vals.map(v => v || 0)), W = 300, H = 64, bw = W / chron.length;
+      const at24 = l.map(x => viewsAt(x._pts ||= histOf(x), 24 * 3600e3)).filter(v => v != null).sort((p, q) => p - q);
+      const best = l.reduce((p, q) => !p || (q.views || 0) > (p.views || 0) ? q : p, null), now = Date.now(), last10 = typ(l.slice(0, 10));
+      V.tips['mon-' + k] = {id:'mon-' + k, type:'pub', kind:k, bk:chron.map(m => ({a:m.a, b:m.b})), unit:'month', vals, all, L:0, bw, W};
+      return `<div class="chsec"><div class="chsech">${KD[k].ic} ${KD[k].l}</div>
+        <div class="chsecv"><b>${nn(tk(cm, k))}</b> <span class="ch">typicky tento měsíc</span> ${arrow(tk(cm, k), pm ? tk(pm, k) : null, 'minulému měsíci')}</div>
+        <div class="ch">posledních 10: ${nn(last10)}${at24.length >= 3 ? ` · za 24 h: ${n(quant(at24, .5))}` : ''}${best ? ` · nejlepší: ${n(best.views)}` : ''} · ${dec(l.filter(x => now - pubT(x) < 30 * DAY).length / (30 / 7))} týdně</div>
+        <svg class="chsvg chmon" data-tip="mon-${k}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${vals.map((v, i) => `<rect data-k="${i}" class="chhit" x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"/>${v == null ? '' : `<rect x="${(i * bw + bw * .15).toFixed(1)}" y="${(H - 2 - (H - 6) * v / mx).toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${((H - 6) * v / mx).toFixed(1)}" rx="2" fill="${KD[k].col}" opacity="${chron[i] === cm ? .55 : 1}" pointer-events="none"/>`}`).join('')}</svg>
+        <div class="chmonl">${chron.map(m => `<span>${MONS(m.a)}</span>`).join('')}</div></div>`;
+    }).join('');
+    const tab = `<details class="chmtab"><summary class="ch">📋 Tabulka po měsících</summary><div class="chmscroll"><table><tr><th>Měsíc</th><th>Vydal</th>${kinds.map(k => `<th>${KD[k].ic} typicky</th>`).join('')}<th>Zhl. vydaných videí</th><th>≈ Zhl. během měsíce</th></tr>
+      ${ms.map((m, i) => { const pv = ms[i + 1]; return `<tr${m.cur ? ' class="cur"' : ''}><td>${MON(m.a)}${m.cur ? ' (zatím)' : ''}${m.part ? ' <span class="ch" title="Starší videa nejsou načtená">neúplný</span>' : ''}</td>
+        <td>${kinds.map(k => { const q = m.l.filter(x => kind(x) === k).length; return q ? `${KD[k].ic}${q}` : ''; }).filter(Boolean).join(' ') || '–'}</td>
+        ${kinds.map(k => `<td>${nn(tk(m, k))} ${pv ? arrow(tk(m, k), tk(pv, k), 'předchozímu měsíci') : ''}</td>`).join('')}
+        <td>${n(m.views)} ${pv && !m.cur ? arrow(m.views, pv.views, 'předchozímu měsíci') : ''}</td><td>${m.g != null ? `${m.gFull ? '' : '≥ '}${n(m.g)}` : '–'}</td></tr>`; }).join('')}</table></div></details>`;
+    return `<h4 class="chh">📆 Po měsících</h4>${verdict}<div class="chsecs">${secs}</div>${tab}`;
+  }
+  // ⏱ jako „v reálném čase“ v YouTube Studiu: zhlédnutí za každou hodinu posledních 48 h + nejsilnější hodiny dne
+  // (stránka měří nejvýš co 30 minut, po minutách to nejde; jen videa, která měří)
+  function realtime(all) {
+    const h0 = new Date(); h0.setMinutes(0, 0, 0); const bk = [], bk7 = [];
+    for (let i = 47; i >= 0; i--) { const a = +h0 - i * 3600e3; bk.push({a, b:a + 3600e3}); }
+    const g = gains(all, bk, 3 * 3600e3); if (!g.tot.some(v => v >= 1)) return '';
+    for (let i = 7 * 24; i >= 1; i--) { const a = +h0 - i * 3600e3; bk7.push({a, b:a + 3600e3}); }
+    const g7 = gains(all, bk7, 2 * 3600e3).tot, hs = Array.from({length:24}, () => [0, 0]);
+    bk7.forEach((x, i) => { if (g7[i] >= 1) { const h = new Date(x.a).getHours(); hs[h][0] += g7[i]; hs[h][1]++; } });
+    const hod = hs.map(([s, q]) => q ? s / q : 0), mh = Math.max(1, ...hod);
+    let bestH = 0; for (let h = 0; h < 24; h++) if (hod[h] + hod[(h + 1) % 24] + hod[(h + 2) % 24] > hod[bestH] + hod[(bestH + 1) % 24] + hod[(bestH + 2) % 24]) bestH = h;
+    const mx = Math.max(1, ...g.tot), W = 480, H = 96, bw = W / 48, lastFull = g.tot[46];
+    V.tips.rt = {id:'rt', type:'gain', bk, unit:'hour', vals:g.tot, per:g.per, all, L:0, bw, W};
+    V.tips.hod = {id:'hod', type:'hod', bk:hs.map((_, h) => ({a:h, b:h + 1})), unit:'hod', vals:hod, all:[], L:0, bw:240 / 24, W:240};
+    return `<h4 class="chh">⏱ Posledních 48 hodin</h4><div class="chrt"><div class="chrtb"><div class="ch">≈ zhlédnutí za hodinu · poslední celá hodina <b>≈ ${n(lastFull)}</b></div>
+        <svg class="chsvg chrts" data-tip="rt" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g.tot.map((v, i) => `<rect data-k="${i}" class="chhit" x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}"/><rect x="${(i * bw + bw * .12).toFixed(1)}" y="${(H - 2 - (H - 6) * v / mx).toFixed(1)}" width="${(bw * .76).toFixed(1)}" height="${((H - 6) * v / mx).toFixed(1)}" rx="1" fill="var(--blue)" opacity="${i === 47 ? .5 : 1}" pointer-events="none"/>`).join('')}</svg>
+        <div class="chmonl"><span>před 48 h</span><span>před 24 h</span><span>teď</span></div></div>
+      <div class="chrtb"><div class="ch">🕐 Kdy během dne nejvíc (průměr 7 dní) · nejsilnější <b>${bestH}–${(bestH + 3) % 24} h</b></div>
+        <svg class="chsvg chrts" data-tip="hod" viewBox="0 0 240 ${H}" preserveAspectRatio="none">${hod.map((v, h) => `<rect data-k="${h}" class="chhit" x="${h * 10}" y="0" width="10" height="${H}"/><rect x="${h * 10 + 1.5}" y="${(H - 2 - (H - 6) * v / mh).toFixed(1)}" width="7" height="${((H - 6) * v / mh).toFixed(1)}" rx="1" fill="${h >= bestH && h < bestH + 3 || h < (bestH + 3) % 24 && bestH + 3 > 24 ? 'var(--accent)' : 'var(--muted)'}" pointer-events="none"/>`).join('')}</svg>
+        <div class="chmonl"><span>0 h</span><span>6</span><span>12</span><span>18</span><span>23</span></div></div></div>
+      <div class="ch">Stránka měří zhlédnutí videí nejvýš co 30 minut – po minutách (jako „posledních 60 minut“ ve Studiu) to nejde.</div>`;
+  }
   function paint() {
-    const all = list(), rel = relOf(all), ch = V.e?.ch, st = ch?.statistics || {}, sn = ch?.snippet || {}, now = Date.now();
-    const old = l => l.filter(x => now - new Date(x.pub) > 2 * 864e5);
-    const vids = all.filter(x => !isShort(x)), shorts = all.filter(isShort), last30 = all.filter(x => now - new Date(x.pub) < 30 * 864e5).length;
-    const at24 = all.map(x => viewsAt(x._pts ||= histOf(x), 24 * 3600e3)).filter(v => v != null).sort((a, b) => a - b);
-    const best = [...all].sort((a, b) => (b.views || 0) - (a.views || 0))[0], mv = med(old(vids).slice(0, 10)), ms = med(old(shorts).slice(0, 10));
-    const span = all.length > 1 ? (new Date(all[0].pub) - new Date(all[all.length - 1].pub)) / 864e5 : 0;
-    let shown = V.type === 'video' ? vids : V.type === 'short' ? shorts : V.type === 'brawl' ? all.filter(isBrawl) : all;
+    V.cw = Math.round(Math.max(260, Math.min(920, (ov.querySelector('.chbox').clientWidth || 700) - 34)));
+    const all = list(), rel = relOf(all), ch = V.e?.ch, st = ch?.statistics || {}, sn = ch?.snippet || {}, R = rangeOf(all);
+    V.tips = {};
+    let shown = inR(all, R);
+    if (V.bk) shown = shown.filter(x => pubT(x) >= V.bk.a && pubT(x) < V.bk.b);
+    shown = V.type === 'brawl' ? shown.filter(isBrawl) : V.type === 'all' ? shown : shown.filter(x => kind(x) === V.type);
     if (V.sort === 'views') shown = [...shown].sort((a, b) => (b.views || 0) - (a.views || 0));
     if (V.sort === 'rel') shown = [...shown].sort((a, b) => (rel(b) ?? -1) - (rel(a) ?? -1));
+    const sh = ov.querySelector('.histbox').scrollTop;
     ov.querySelector('.chbody').innerHTML = `
       <div class="chhead">${sn.thumbnails ? `<img class="chav" src="${esc(sn.thumbnails.medium?.url || sn.thumbnails.default?.url || '')}" alt="">` : '<span class="chav chav0">👥</span>'}
         <div class="chhd"><h3><a href="https://www.youtube.com/channel/${esc(chId)}" target="_blank" rel="noopener" title="Otevřít kanál na YouTube">${esc(sn.title || from.ch)} ↗</a></h3>
-        <div class="ch">${[sn.customUrl ? esc(sn.customUrl) : '', sn.country ? esc(sn.country) : '', sn.publishedAt ? 'na YouTube od ' + new Date(sn.publishedAt).getFullYear() : ''].filter(Boolean).join(' · ')}</div>
-        ${sn.description ? `<div class="ch chdesc">${esc(sn.description.slice(0, 180))}${sn.description.length > 180 ? '…' : ''}</div>` : ''}</div></div>
-      ${V.busy ? '<div class="ch">⏳ Načítám kanál a jeho posledních 50 videí z YouTube…</div>' : ''}${V.err ? `<div class="ch" style="color:var(--hot)">⚠️ ${esc(V.err)}</div>` : ''}
+        <div class="ch">${[st.hiddenSubscriberCount ? '' : `<b>${n(st.subscriberCount != null ? +st.subscriberCount : from.subs)}</b> odběratelů`, st.viewCount ? `${n(+st.viewCount)} zhlédnutí celkem` : '', st.videoCount ? `${n(+st.videoCount)} videí` : '', sn.country ? esc(sn.country) : '', sn.publishedAt ? 'na YouTube od ' + new Date(sn.publishedAt).getFullYear() : ''].filter(Boolean).join(' · ')}</div>
+        ${sn.description ? `<div class="ch chdesc">${esc(sn.description.slice(0, 160))}${sn.description.length > 160 ? '…' : ''}</div>` : ''}</div></div>
+      ${V.busy ? `<div class="ch">${V.msg || '⏳ Načítám kanál a jeho videa z YouTube…'}</div>` : ''}${V.err ? `<div class="ch" style="color:var(--hot)">⚠️ ${esc(V.err)}</div>` : ''}
       ${!S.key && !V.e ? '<div class="ch">Bez YouTube klíče vidíš jen videa, která stránka zná.</div>' : ''}
-      <div class="chtiles">
-        ${tile('👥', st.hiddenSubscriberCount ? 'skryto' : n(st.subscriberCount != null ? +st.subscriberCount : from.subs), 'odběratelů')}
-        ${st.viewCount ? tile('👁', n(+st.viewCount), 'zhlédnutí celkem') : ''}
-        ${st.videoCount ? tile('🎬', n(+st.videoCount), 'videí na kanálu') : ''}
-        ${mv != null ? tile('🎬', n(mv), 'typické video', 'Medián zhlédnutí posledních 10 videí (bez shorts) starších 2 dnů') : ''}
-        ${ms != null ? tile('📱', n(ms), 'typický short', 'Medián zhlédnutí posledních 10 shorts starších 2 dnů') : ''}
-        ${at24.length >= 3 ? tile('⚡', n(quant(at24, .5)), 'za prvních 24 h', `Medián zhlédnutí 24 h po zveřejnění (z ${at24.length} videí s grafem)`) : ''}
-        ${tile('📅', last30 ? dec(last30 / (30 / 7)) : span > 0 ? dec(all.length / (span / 7)) : '–', 'videí týdně', last30 ? `Za posledních 30 dní ${last30} videí` : 'Podle načtených videí')}
-        ${best ? tile('🏆', n(best.views), 'nejlepší z načtených', best.t) : ''}
-        ${all.length ? tile('🎮', `${all.filter(isBrawl).length}/${all.length}`, 'Brawl videí', 'Kolik z načtených videí stránka bere jako Brawl Stars') : ''}
-      </div>
-      ${bars(all, rel)}
-      <div class="row chctl">${seg('type', [['all', 'Vše'], ['video', '🎬 Videa'], ['short', '📱 Shorts'], ['brawl', '🎮 Jen Brawl']])}${seg('sort', [['new', 'Nejnovější'], ['views', 'Nejvíc zhlédnutí'], ['rel', '💥 Nejlepší vůči kanálu']])}</div>
-      <div class="chlist">${shown.map(x => row(x, rel)).join('') || '<div class="ch">Žádná videa.</div>'}</div>
-      ${V.e && !V.e.done ? `<div class="row"><button data-chmore ${V.busy ? 'disabled' : ''}>⬇ Načíst dalších 50 starších videí</button><span class="ch">načteno ${V.e.items.length}</span></div>` : ''}`;
+      <div class="row chrange"><span class="seg">${[['7', '7 dní'], ['28', '28 dní'], ['90', '90 dní'], ['365', 'Rok'], ['all', 'Vše']].map(([v, l]) => `<button data-chr="${v}" class="${V.range === v ? 'on' : ''}">${l}</button>`).join('')}</span>
+        <label class="chdate">od <input type="date" data-chfrom value="${isoDay(new Date(R.a))}"></label><label class="chdate">do <input type="date" data-chto value="${isoDay(new Date(R.b - DAY))}"></label></div>
+      ${cards(all, R)}${chart(all, R)}
+      ${monthsHtml(all)}
+      ${realtime(all)}
+      <h4 class="chh">🎞️ Videa v období <span class="ch">(${fmtD(R.a)}–${fmtD(R.b - DAY)})</span></h4>
+      <div class="row chctl">${seg('type', [['all', 'Vše'], ['video', '🎬 Videa'], ['short', '📱 Shorts'], ...(all.some(x => kind(x) === 'live') ? [['live', '🔴 Živě']] : []), ['brawl', '🎮 Jen Brawl']])}${seg('sort', [['new', 'Nejnovější'], ['views', 'Nejvíc zhlédnutí'], ['rel', '💥 Nejlepší vůči kanálu']])}
+        ${V.bk ? `<button class="cmpchip" style="--cc:var(--accent)" data-chbkx>jen ${esc(bkLabel(V.bk, V.bk.unit))} ✖</button>` : ''}</div>
+      <div class="chlist">${shown.slice(0, V.lim).map(x => row(x, rel, all)).join('') || '<div class="ch">V tomhle období žádná videa.</div>'}</div>
+      ${shown.length > V.lim ? `<div class="row"><button data-chlim>Ukázat další (${shown.length - V.lim})</button></div>` : ''}
+      ${V.e && !V.e.done && !V.busy ? `<div class="row"><button data-chmore>⬇ Načíst dalších 50 starších videí</button><span class="ch">načteno ${V.e.items.length}</span></div>` : ''}`;
+    ov.querySelector('.histbox').scrollTop = sh;
     if (S.trAuto) { const els = [...ov.querySelectorAll('.chlist [data-orig]')], todo = [...new Set(els.map(e => e.dataset.orig).filter(t => !TR[t]))];
       (todo.length ? translate(todo) : Promise.resolve()).then(() => { for (const e of els) if (TR[e.dataset.orig]) e.textContent = TR[e.dataset.orig]; }).catch(() => {}); }
   }
-  const load = more => { if (!S.key) return; V.busy = true; V.err = ''; paint();
-    chFetch(chId, more).then(e => { V.e = e; }, err => { V.err = err.message; }).finally(() => { V.busy = false; if (ov.isConnected) paint(); }); };
+  // načíst z YouTube tolik videí, aby pokryla zvolené období a aspoň 6 měsíců (Vše = až 1 000 videí)
+  const needFrom = items => { if (V.range === 'all') return 0; const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - 5); return Math.min(rangeOf(items).a, +d); };
+  async function loadAll(more) {
+    if (!S.key || V.busy) return; V.busy = true; V.err = ''; paint();
+    try {
+      let e = await chFetch(chId, false), pages = 0; V.e = e;
+      if (more && !e.done) { e = await chFetch(chId, true); pages++; }
+      while (!e.done && e.items.length && pubT(e.items[e.items.length - 1]) > needFrom(e.items) && pages < (V.range === 'all' ? 20 : 8) && ov.isConnected) {
+        V.msg = `⏳ Načítám starší videa z YouTube… (${e.items.length})`; paint(); e = await chFetch(chId, true); pages++;
+      }
+    } catch (err) { V.err = err.message; }
+    V.busy = false; V.msg = ''; if (ov.isConnected) paint();
+  }
   paint();
-  if (!V.e || Date.now() - V.e.at > UPL_TTL) load(false);
+  loadAll(false);
+  const close = () => { tipHide(); ov.remove(); };
+  ov.addEventListener('change', ev => {
+    if (!ev.target.matches('[data-chfrom], [data-chto]')) return;
+    V.range = 'custom'; V.from = ov.querySelector('[data-chfrom]').value; V.to = ov.querySelector('[data-chto]').value; V.bk = null; V.lim = 60; paint(); loadAll(false);
+  });
   ov.addEventListener('click', ev => {
-    const b = ev.target.closest('button, [data-chv]');
-    if (bgClick(ev, ov) || b?.classList.contains('histx') && !b.closest('.rankplayer')) return ov.remove();
+    // 📱 ťuk na graf = bublina pod grafem (myš ji má při najetí); druhý ťuk na stejný den = otevřít
+    const t = matchMedia('(hover: none)').matches && ev.target.closest('svg') && tipAt(ev);
+    if (t) { const key = t.cd.id + ':' + t.k; if (V.tapK !== key) { V.tapK = key; const r = ev.target.closest('svg').getBoundingClientRect(); tipShow(t.cd, t.k, ev.clientX, r.bottom, true); return; } }
+    V.tapK = null;
+    const b = ev.target.closest('button, [data-chv], [data-k]');
+    if (bgClick(ev, ov) || b?.classList.contains('histx') && !b.closest('.rankplayer')) return close();
+    tipHide();
     if (!b) return;
-    if (b.dataset.chf) { const [k, v] = b.dataset.chf.split(':'); V[k] = v; paint(); return; }
-    if (b.hasAttribute('data-chmore')) { load(true); return; }
+    // klik na den v grafu / v proužku: jedno video = jeho graf, víc = seznam jen z toho dne
+    if (b.dataset.k != null && b.closest('[data-tip]')) {
+      const cd = V.tips[b.closest('[data-tip]').dataset.tip]; if (!cd || cd.type === 'hod') return;
+      const x = cd.bk[+b.dataset.k], l = cd.all.filter(y => pubT(y) >= x.a && pubT(y) < x.b && (!cd.kind || kind(y) === cd.kind));
+      if (l.length === 1) { showHistory(l[0]); return; }
+      if (l.length) { V.bk = {...x, unit:cd.unit === 'hour' ? 'hour' : cd.unit}; V.type = cd.kind || 'all'; V.lim = 60; paint(); ov.querySelector('.chlist')?.scrollIntoView({block:'start', behavior:'smooth'}); }
+      return;
+    }
+    if (b.dataset.chr) { V.range = b.dataset.chr; V.bk = null; V.lim = 60; paint(); loadAll(false); return; }
+    if (b.dataset.chm) { V.metric = b.dataset.chm; paint(); return; }
+    if (b.hasAttribute('data-chbkx')) { V.bk = null; paint(); return; }
+    if (b.hasAttribute('data-chlim')) { V.lim += 60; paint(); return; }
+    if (b.dataset.chf) { const [k, v] = b.dataset.chf.split(':'); V[k] = v; V.lim = 60; paint(); return; }
+    if (b.hasAttribute('data-chmore')) { loadAll(true); return; }
     const id = b.dataset.chhist || b.dataset.chv; if (id && V.map.get(id)) { showHistory(V.map.get(id)); return; }
     if (b.hasAttribute('data-chplayx')) { b.closest('.rankplayer').remove(); return; }
     if (b.dataset.chplay) {
