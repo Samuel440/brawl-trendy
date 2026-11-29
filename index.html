@@ -668,8 +668,6 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
   #chtip .ttsep{margin:4px 0 1px;font-size:10px}
   #chtip .ttup{font-size:11px}
 }
-.chdescd summary{cursor:pointer;font-size:12px;color:var(--muted);margin-top:2px}
-.chdescd[open] summary{margin-bottom:2px}
 /* bublina grafů kanálu = stejná jako ve Výrobě (#sttip) + náhled videa */
 #chtip{position:fixed;left:0;top:0;z-index:999;min-width:230px;max-width:min(360px,calc(100vw - 16px));padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.45);font-size:13px;pointer-events:none;opacity:0;transition:opacity .18s,transform .14s cubic-bezier(.2,.8,.2,1)}
 #chtip.show{opacity:1}
@@ -710,7 +708,6 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px}
 .chprev{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
 .chav{width:56px;height:56px;border-radius:50%;flex:none}
-.chdesc{margin-top:4px;white-space:pre-wrap}
 .chvids{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:10px}
 .chvid{display:flex;flex-direction:column;gap:4px;text-align:left;padding:6px;font-size:12px;line-height:1.3}
 .chvid img{width:100%;border-radius:6px;aspect-ratio:16/9;object-fit:cover}
@@ -1054,7 +1051,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$)/;
-const APP_VERSION = '2026-11-29.196';
+const APP_VERSION = '2026-11-29.197';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -2537,8 +2534,7 @@ async function channelPreview(id) {
   const verdict = v => { const it = strict && det?.get(v.id); return it ? {ok:verified(it), it} : null; };
   const shown = strict ? vids.filter(v => verdict(v)?.ok).length : 0;
   return `<div class="chprev"><img class="chav" src="${esc(ch.snippet.thumbnails?.default?.url || '')}" alt="">
-      <div><b>${esc(ch.snippet.title)}</b><div class="ch">${st.hiddenSubscriberCount ? '' : n(+st.subscriberCount) + ' odběr. · '}${n(+st.videoCount)} videí · ${n(+st.viewCount)} zhlédnutí${ch.snippet.country ? ' · ' + esc(ch.snippet.country) : ''}</div>
-      <div class="ch chdesc">${esc((ch.snippet.description || '').slice(0, 220))}</div></div></div>
+      <div><b>${esc(ch.snippet.title)}</b><div class="ch">${st.hiddenSubscriberCount ? '' : n(+st.subscriberCount) + ' odběr. · '}${n(+st.videoCount)} videí · ${n(+st.viewCount)} zhlédnutí${ch.snippet.country ? ' · ' + esc(ch.snippet.country) : ''}</div></div></div>
     ${strict ? `<div class="row ch" style="margin:6px 0">Posledních ${vids.length} videí: <b style="color:var(--ok)">✔ ${shown} se ukazuje</b> · <b style="color:var(--hot)">🚫 ${vids.length - shown} skryto</b> (černobílá). Když je mezi skrytými opravdové Brawl video, přepni kanál na „Celý kanál“ ↩ Vrátit, nebo mi napiš.</div>` : ''}
     <div class="chvids">${vids.map(v => { const d = verdict(v);
       return `<button class="chvid ${d && !d.ok ? 'chhid' : ''}" data-playin="${esc(v.id)}" title="${esc(v.t)}"><img src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt=""><span>${esc(v.t)}</span><span class="ch">${ago((Date.now() - new Date(v.pub)) / 3600e3)}</span>
@@ -4899,7 +4895,7 @@ const chsKey = id => 'bt_chs_' + id;
 const CHV = ['id', 't', 'pub', 'views', 'likes', 'com', 'dur', 'live', 'bsN', 'bsT', 'bsTag', 'bs', 'lang', 'st'];
 const slimV = x => Object.fromEntries(CHV.filter(k => x[k] != null).map(k => [k, x[k]]));
 const slimCh = ch => ch && {snippet:{title:ch.snippet?.title, customUrl:ch.snippet?.customUrl, country:ch.snippet?.country, publishedAt:ch.snippet?.publishedAt,
-  description:(ch.snippet?.description || '').slice(0, 600), thumbnails:{medium:{url:ch.snippet?.thumbnails?.medium?.url || ch.snippet?.thumbnails?.default?.url || ''}}},
+  thumbnails:{medium:{url:ch.snippet?.thumbnails?.medium?.url || ch.snippet?.thumbnails?.default?.url || ''}}},
   statistics:ch.statistics, contentDetails:{relatedPlaylists:{uploads:ch.contentDetails?.relatedPlaylists?.uploads}}};
 function chLoad(chId) {
   const s = ls(chsKey(chId), null); if (!s?.items) return null;
@@ -5235,7 +5231,7 @@ function showChannel(from) {
     const head = `<div class="chhead">${sn.thumbnails ? `<img class="chav" src="${esc(sn.thumbnails.medium?.url || sn.thumbnails.default?.url || '')}" alt="">` : '<span class="chav chav0">👥</span>'}
         <div class="chhd"><h3><a href="https://www.youtube.com/channel/${esc(chId)}" target="_blank" rel="noopener" title="Otevřít kanál na YouTube">${esc(sn.title || from.ch)} ↗</a></h3>
         <div class="ch">${[st.hiddenSubscriberCount ? '' : `<b>${n(st.subscriberCount != null ? +st.subscriberCount : from.subs)}</b> odběratelů`, st.viewCount ? `${n(+st.viewCount)} zhlédnutí celkem` : '', st.videoCount ? `${n(+st.videoCount)} videí` : '', sn.country ? esc(sn.country) : '', sn.publishedAt ? 'na YouTube od ' + new Date(sn.publishedAt).getFullYear() : ''].filter(Boolean).join(' · ')}</div>
-        ${sn.description ? `<details class="chdescd"${V.descOpen ?? !matchMedia('(max-width:700px)').matches ? ' open' : ''}><summary>📝 Popis kanálu</summary><div class="ch chdesc">${esc(sn.description.slice(0, 400))}${sn.description.length > 400 ? '…' : ''}</div></details>` : ''}</div></div>`;
+        </div></div>`; // (29/11) popis kanálu uživatel nechce vidět
     // (29/11) dokud nedorazí aktuální data z YouTube, žádná čísla – dřív se ukázala polovičatá (nižší) a pak „poskočila“
     if (V.first && !V.err) { ov.querySelector('.chbody').innerHTML = `${head}<div class="ch chmsg">${V.msg || '⏳ Načítám aktuální data kanálu z YouTube…'}</div><div class="chskel"></div>`; return; }
     const ks = kindsSplit(all), rel = relOf(all), R = rangeOf(all);
@@ -5293,10 +5289,7 @@ function showChannel(from) {
   paint();
   if (!V.e || Date.now() - V.e.at > CH_FRESH || !V.e.done && V.e.items.length && pubT(V.e.items[V.e.items.length - 1]) > needFrom(V.e.items)) loadAll(false);
   const close = () => { tipHide(); ov.remove(); };
-  ov.addEventListener('toggle', ev => { // ⚙️ Pokročilé / 📝 popis kanálu zůstanou otevřené i po překreslení
-    if (ev.target.classList?.contains('chadv')) V.adv = ev.target.open;
-    if (ev.target.classList?.contains('chdescd')) V.descOpen = ev.target.open;
-  }, true);
+  ov.addEventListener('toggle', ev => { if (ev.target.classList?.contains('chadv')) V.adv = ev.target.open; }, true); // ⚙️ Pokročilé zůstane otevřené
   ov.addEventListener('change', ev => {
     if (!ev.target.matches('[data-chfrom], [data-chto]')) return;
     V.range = 'custom'; V.from = ov.querySelector('[data-chfrom]').value; V.to = ov.querySelector('[data-chto]').value; V.bk = null; V.lim = 60; paint(); loadAll(false);
