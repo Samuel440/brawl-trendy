@@ -616,6 +616,8 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .chadv[open] summary{margin-bottom:8px}
 .chcardsadv{border-radius:12px;margin-bottom:10px}
 .chmsg{margin:4px 0 8px}
+.chsaved{gap:8px;align-items:center;margin:2px 0 4px;flex-wrap:wrap}
+.chsaved button{font-size:12px;padding:3px 10px}
 .chskel{height:420px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(90deg,var(--panel2),var(--bg),var(--panel2));background-size:200% 100%;animation:chskel 1.4s linear infinite;opacity:.6}
 @keyframes chskel{to{background-position:-200% 0}}
 #chtip .ttnote{font-size:11.5px;color:var(--muted);line-height:1.35;margin:0 0 6px}
@@ -1051,8 +1053,8 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Velká data (videa, kanály, archiv, ⭐, nápady, překlady…) jsou v IndexedDB – unese stovky MB, ne jen 5 MB jako localStorage.
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
-const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$)/;
-const APP_VERSION = '2026-11-29.195';
+const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$)/;
+const APP_VERSION = '2026-11-29.196';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -2596,6 +2598,12 @@ function mergeKey0(k, mine, theirs) {
   if (k === 'bt_new') { const out = {...theirs, ...mine}; if (theirs._robot && (!mine._robot || (theirs._robot.at || 0) > (mine._robot.at || 0))) out._robot = theirs._robot; return pruneNew(out); }
   if (k === 'bt_tomb') { const out = {...theirs}; for (const [x, t] of Object.entries(mine)) out[x] = Math.max(out[x] || 0, t); return out; }
   if (/^bt_log/.test(k)) { const seen = new Set(mine.map(e => e.t + e.x)); return [...mine, ...theirs.filter(e => !seen.has(e.t + e.x))].sort((a, b) => b.t - a.t).slice(0, 5000); }
+  // 💾 uložená videa kanálu (panel kanálu): sjednotit podle videa (novější čísla vyhrají), kanál z novější aktualizace
+  if (/^bt_chs_/.test(k)) {
+    const by = new Map(); for (const x of [...(theirs.items || []), ...(mine.items || [])]) { const o = by.get(x.id); if (!o || (x.st || 0) >= (o.st || 0)) by.set(x.id, x); }
+    const nw = (mine.at || 0) >= (theirs.at || 0) ? mine : theirs, more = (mine.items?.length || 0) >= (theirs.items?.length || 0) ? mine : theirs, done = !!(mine.done || theirs.done);
+    return {...nw, at:Math.max(mine.at || 0, theirs.at || 0), done, next:done ? null : more.next || null, items:[...by.values()].sort((a, b) => (b.pub > a.pub) - (b.pub < a.pub))};
+  }
   if (/^bt_c_/.test(k)) {
     // (28/11) jen videa z OBDOBÍ seznamu: starý soubor grafika (Měsíc z 26. 10., 2000 videí ze září/října) se dřív
     // přimíchal celý → seznam přetekl limit 2000 a vyhodila se malá videa starší 3 dní (ULTRA SAMI; v Česku 1 321 videí)
@@ -4882,23 +4890,60 @@ function showHistory(it) {
   }
 }
 // ---------- 👥 (29/11) Kanál: kompletní statistiky + úspěchy videí jednoho youtubera (klik na „odběr.“ u videa) ----------
-// Z YouTube: kanál + posledních 50 nahraných videí s detaily (3 levné dotazy, v paměti 6 h; „Načíst dalších 50“ = +2).
-// Bez klíče (grafik) jen videa, která stránka zná. Každé video jde otevřít ve velkém grafu (📈) nebo pustit tady (▶).
-const CHFULL = {};
-async function chFetch(chId, more) {
-  let e = CHFULL[chId];
-  if (!e || Date.now() - e.at > UPL_TTL) {
+// 💾 (29/11) Videa kanálu se UKLÁDAJÍ na Disk (klíč bt_chs_<kanál>, sdílí se s mobilem i grafikem) – dřív se po každém
+// obnovení stránky stahovalo znovu až 8 stránek (vteřiny čekání). Teď se uložené ukáže hned a z YouTube se dotáhne jen
+// NOVÉ: kanál (odběry) + 1. stránka nahraných + čísla videí, která ještě rostou (mladší 30 dní) – asi 4–6 jednotek
+// z 10 000 denních, hledání (100 denně) vůbec. Do 30 min od poslední aktualizace (z jakéhokoli zařízení) nic.
+const CHFULL = {}, CH_FRESH = 30 * 60e3;
+const chsKey = id => 'bt_chs_' + id;
+const CHV = ['id', 't', 'pub', 'views', 'likes', 'com', 'dur', 'live', 'bsN', 'bsT', 'bsTag', 'bs', 'lang', 'st'];
+const slimV = x => Object.fromEntries(CHV.filter(k => x[k] != null).map(k => [k, x[k]]));
+const slimCh = ch => ch && {snippet:{title:ch.snippet?.title, customUrl:ch.snippet?.customUrl, country:ch.snippet?.country, publishedAt:ch.snippet?.publishedAt,
+  description:(ch.snippet?.description || '').slice(0, 600), thumbnails:{medium:{url:ch.snippet?.thumbnails?.medium?.url || ch.snippet?.thumbnails?.default?.url || ''}}},
+  statistics:ch.statistics, contentDetails:{relatedPlaylists:{uploads:ch.contentDetails?.relatedPlaylists?.uploads}}};
+function chLoad(chId) {
+  const s = ls(chsKey(chId), null); if (!s?.items) return null;
+  const sn = s.ch?.snippet || {}, st = s.ch?.statistics || {}, subs = st.hiddenSubscriberCount ? null : +st.subscriberCount || null;
+  return {at:s.at || 0, ch:s.ch, next:s.next || null, done:!!s.done,
+    items:s.items.map(x => classify({ch:sn.title || '', chId, subs, cc:sn.country || '', chL:'', homeL:[], ...x}, 'ch'))};
+}
+const chSave = (chId, e) => ss(chsKey(chId), {v:1, at:e.at, ch:slimCh(e.ch), next:e.next || null, done:!!e.done, items:e.items.map(slimV)});
+const chUploads = (e, chId) => e.ch?.contentDetails?.relatedPlaylists?.uploads || 'UU' + chId.slice(2);
+// more = načíst další (starší) stránku · force = aktualizovat, i když je to čerstvé
+async function chFetch(chId, more, force) {
+  let e = CHFULL[chId]; const s = chLoad(chId);
+  if (s && (!e || s.at > e.at)) e = CHFULL[chId] = s; // novější verze z Disku (třeba z mobilu)
+  const now = Date.now();
+  if (!e || force || now - e.at > CH_FRESH) {
     const ch = (await api('channels', {part:'snippet,statistics,contentDetails', id:chId})).items?.[0];
     if (!ch) throw new Error('Kanál jsem na YouTube nenašel.');
-    e = CHFULL[chId] = {at:Date.now(), ch, items:[], next:null, done:false}; more = true;
+    const first = !e?.items?.length; e = CHFULL[chId] = e || {items:[], next:null, done:false}; e.ch = ch;
+    const have = new Map(e.items.map(x => [x.id, x])), pid = chUploads(e, chId);
+    // nová videa: 1. stránka nahraných; když je celá nová (dlouho neotevřené), pokračovat, dokud nenarazí na známé
+    let ids = [], tok = null, pages = 0, r;
+    do { r = await api('playlistItems', {part:'contentDetails', playlistId:pid, maxResults:50, ...(tok ? {pageToken:tok} : {})}); pages++;
+      const p = (r.items || []).map(i => i.contentDetails.videoId); ids.push(...p); tok = r.nextPageToken || null;
+    } while (!first && tok && pages < 6 && ids.length && !ids.some(id => have.has(id)));
+    // čísla obnovit: celá stránka (stejně 1 dotaz na 50) + uložená videa, která ještě rostou / dlouho se neobnovila (max 100)
+    const page = new Set(ids), H = 3600e3, D = 864e5;
+    const stale = e.items.filter(x => !page.has(x.id) && now - (x.st || 0) > (now - +new Date(x.pub) < 30 * D ? 6 * H : 14 * D)).slice(0, 100).map(x => x.id);
+    const got = (await details([...ids, ...stale])).map(it => ({...classify(it, 'ch'), st:now}));
+    for (const x of got) have.set(x.id, x);
+    e.items = [...have.values()].sort((a, b) => new Date(b.pub) - new Date(a.pub));
+    if (first) { e.next = tok; e.done = !tok; }
+    e.at = now; uplStore(chId, got.filter(x => page.has(x.id)));
+    chSave(chId, e);
   }
   if (more && !e.done) {
-    const r = await api('playlistItems', {part:'contentDetails', playlistId:e.ch.contentDetails?.relatedPlaylists?.uploads || 'UU' + chId.slice(2), maxResults:50, ...(e.next ? {pageToken:e.next} : {})});
-    const ids = (r.items || []).map(i => i.contentDetails.videoId), now = Date.now(), have = new Set(e.items.map(x => x.id));
-    const got = (ids.length ? await details(ids) : []).map(it => ({...classify(it, 'ch'), st:now}));
-    if (!have.size) uplStore(chId, got); // posledních 10 pro žebříček v grafu už je tím stažených
-    e.items = [...e.items, ...got.filter(x => !have.has(x.id))].sort((a, b) => new Date(b.pub) - new Date(a.pub));
+    // starší stránka: pokračovat uloženým tokenem; když už neplatí, projít od začátku a přeskočit známá
+    const have = new Set(e.items.map(x => x.id)), pid = chUploads(e, chId); let r;
+    try { r = await api('playlistItems', {part:'contentDetails', playlistId:pid, maxResults:50, ...(e.next ? {pageToken:e.next} : {})}); }
+    catch (err) { if (!e.next || /limit|quota|kvót/i.test(err.message)) throw err; e.next = null; return chFetch(chId, true); }
+    const ids = (r.items || []).map(i => i.contentDetails.videoId).filter(id => !have.has(id)), now2 = Date.now();
+    const got = (ids.length ? await details(ids) : []).map(it => ({...classify(it, 'ch'), st:now2}));
+    e.items = [...e.items, ...got].sort((a, b) => new Date(b.pub) - new Date(a.pub));
     e.next = r.nextPageToken || null; e.done = !e.next;
+    chSave(chId, e);
   }
   return e;
 }
@@ -4907,6 +4952,7 @@ function chTipEl() { let el = document.getElementById('chtip'); if (!el) { el = 
 function showChannel(from) {
   const chId = from.chId, c = from.c || C(S.country), DAY = 864e5, HCOV = (HIST_DAYS - 1) * DAY; // grafy videí sahají 44 dní zpět
   // range: 7 / 28 / 90 / 365 / all / custom (od–do) · metric = co ukazuje hlavní graf (karta nahoře, jako v YouTube Studiu)
+  { const s = chLoad(chId); if (s && (!CHFULL[chId] || s.at > CHFULL[chId].at)) CHFULL[chId] = s; } // 💾 uložené z Disku hned
   const V = {e:CHFULL[chId] || null, err:'', busy:false, msg:'', type:'all', sort:'new', range:'28', from:'', to:'', metric:'views', bk:null, lim:60, map:new Map(), tips:{}, cw:600};
   const ov = document.createElement('div'); ov.className = 'histov';
   ov.innerHTML = `<div class="histbox chbox"><button class="histx" title="Zavřít">✖</button><div class="chbody"></div></div>`;
@@ -5207,6 +5253,7 @@ function showChannel(from) {
     if (V.sort === 'rel') shown = [...shown].sort((a, b) => (rel(b) ?? -1) - (rel(a) ?? -1));
     const sh = ov.querySelector('.histbox').scrollTop;
     ov.querySelector('.chbody').innerHTML = `${head}
+      ${V.e?.at ? `<div class="row chsaved"><span class="ch" title="Videa a čísla kanálu se ukládají na Disk (sdílí se s mobilem i grafikem). Při dalším otevření se z YouTube dotáhnou jen nová videa a čísla, která ještě rostou.">💾 Uloženo na Disku · aktualizováno ${ago((Date.now() - V.e.at) / 3600e3)} · ${V.e.items.length} videí</span>${S.key ? `<button data-chrefresh ${V.busy ? 'disabled' : ''} title="Dotáhnout nová videa a čísla hned (asi 4–6 dotazů z 10 000 denních)">🔄 Aktualizovat</button>` : ''}</div>` : ''}
       <div class="ch chmsg"${V.busy ? '' : ' hidden'}>${V.msg || '⏳ Načítám z YouTube…'}</div>${V.err ? `<div class="ch" style="color:var(--hot)">⚠️ ${esc(V.err)}</div>` : ''}
       ${!S.key && !V.e ? '<div class="ch">Bez YouTube klíče vidíš jen videa, která stránka zná.</div>' : ''}
       <div class="row chrange"><span class="seg">${[['7', '7 dní'], ['28', '28 dní'], ['90', '90 dní'], ['365', 'Rok'], ['all', 'Vše']].map(([v, l]) => `<button data-chr="${v}" class="${V.range === v ? 'on' : ''}">${l}</button>`).join('')}</span>
@@ -5228,11 +5275,11 @@ function showChannel(from) {
   const needFrom = items => { if (V.range === 'all') return 0; const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - 5); return Math.min(rangeOf(items).a, +d); };
   // během načítání se mění jen řádek se stavem – panel se překreslí JEDNOU, až je všechno (dřív po každé stránce = poskakování)
   const setMsg = t => { V.msg = t; const m = ov.querySelector('.chmsg'); if (m) { m.textContent = t; m.hidden = false; } };
-  async function loadAll(more) {
+  async function loadAll(more, force) {
     if (!S.key || V.busy) return; V.busy = true; V.err = '';
-    setMsg(V.first ? '⏳ Načítám aktuální data kanálu z YouTube…' : '⏳ Načítám z YouTube…');
+    setMsg(V.first ? '⏳ Načítám kanál z YouTube (poprvé – pak se uloží na Disk)…' : '⏳ Dotahuji nová videa a čísla z YouTube…');
     try {
-      let e = await chFetch(chId, false), pages = 0;
+      let e = await chFetch(chId, false, force), pages = 0;
       if (more && !e.done) { e = await chFetch(chId, true); pages++; }
       while (!e.done && e.items.length && pubT(e.items[e.items.length - 1]) > needFrom(e.items) && pages < (V.range === 'all' ? 20 : 8) && ov.isConnected) {
         setMsg(`⏳ Načítám starší videa z YouTube… (${e.items.length})`); e = await chFetch(chId, true); pages++;
@@ -5241,9 +5288,10 @@ function showChannel(from) {
     } catch (err) { V.err = err.message; }
     V.busy = false; V.first = false; V.msg = ''; if (ov.isConnected) paint();
   }
-  V.first = !!S.key && (!V.e || Date.now() - V.e.at > UPL_TTL);
+  // 💾 uložená data se ukážou hned (i grafikovi bez klíče); kostra „načítám“ jen u kanálu, který ještě nikdo neotevřel
+  V.first = !!S.key && !V.e?.items?.length;
   paint();
-  loadAll(false);
+  if (!V.e || Date.now() - V.e.at > CH_FRESH || !V.e.done && V.e.items.length && pubT(V.e.items[V.e.items.length - 1]) > needFrom(V.e.items)) loadAll(false);
   const close = () => { tipHide(); ov.remove(); };
   ov.addEventListener('toggle', ev => { // ⚙️ Pokročilé / 📝 popis kanálu zůstanou otevřené i po překreslení
     if (ev.target.classList?.contains('chadv')) V.adv = ev.target.open;
@@ -5277,6 +5325,7 @@ function showChannel(from) {
     if (b.hasAttribute('data-chlim')) { V.lim += 60; paint(); return; }
     if (b.dataset.chf) { const [k, v] = b.dataset.chf.split(':'); V[k] = v; if (k === 'type') V.typeSet = true; V.lim = 60; paint(); return; }
     if (b.hasAttribute('data-chmore')) { loadAll(true); return; }
+    if (b.hasAttribute('data-chrefresh')) { b.disabled = true; loadAll(false, true); return; }
     const id = b.dataset.chhist || b.dataset.chv; if (id && V.map.get(id)) { showHistory(V.map.get(id)); return; }
     if (b.hasAttribute('data-chplayx')) { b.closest('.rankplayer').remove(); return; }
     if (b.dataset.chplay) {
