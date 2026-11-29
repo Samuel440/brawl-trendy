@@ -595,6 +595,7 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .chcard:hover{background:color-mix(in srgb,var(--panel2) 70%,var(--bg))}
 .chcard.on{background:var(--bg);box-shadow:inset 0 -3px 0 var(--accent)}
 .chcard .cl{font-size:12px;color:var(--muted);white-space:nowrap}
+.chcard .cl .ls{display:none}
 .chcard b{font-size:21px;line-height:1.2}
 .chcard .cs{font-size:11.5px;color:var(--muted)}
 .arr{font-size:12px;font-weight:700;white-space:nowrap}.arr.up{color:var(--ok)}.arr.dn{color:var(--hot)}.arr.eq{color:var(--muted)}
@@ -634,7 +635,39 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .chmtab tr.cur td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .chrt{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-bottom:6px}
 .chrtb{border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0;background:var(--bg)}
-@media (max-width:700px){ .chrt{grid-template-columns:minmax(0,1fr)} .chcard b{font-size:18px} }
+@media (max-width:700px){
+  .chrt{grid-template-columns:minmax(0,1fr)}
+  /* 📱 (29/11) karty nahoře malé – hlavní čísla vedle sebe v jedné řadě (dřív 2 obří karty na řádek) */
+  .chcards{grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}
+  .chcard{padding:5px 6px;gap:0}
+  .chcard .cl{font-size:10.5px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .chcard .cl .lf{display:none}
+  .chcard .cl .ls{display:inline}
+  .chlegend .lgx{display:none}
+  .chcard b{font-size:15px;line-height:1.25}
+  .chcard .ca .arr{font-size:10.5px}
+  .chcard .cs{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .chcard.on{box-shadow:inset 0 -2px 0 var(--accent)}
+  .chcardsadv .chcard b{font-size:13px}
+  .chsec{padding:8px 10px}
+  .chsecv b{font-size:16px}
+  .chverdict{padding:8px 10px;gap:4px 12px;font-size:12.5px}
+  .chverdict .vd{font-size:14px}
+}
+/* 📱 bublina po ťuknutí na graf: malá (dřív zabrala půl obrazovky) – jen hlavní číslo a 3 videa */
+@media (hover:none){
+  #chtip{min-width:0;max-width:min(240px,calc(100vw - 16px));padding:6px 8px;font-size:11.5px;border-radius:10px}
+  #chtip .tth{padding-bottom:4px;margin-bottom:4px;gap:8px}
+  #chtip .tth b{font-size:14px}
+  #chtip .ttr{grid-template-columns:30px minmax(0,1fr) auto;gap:1px 6px;padding:2px 4px;margin:0 -4px}
+  #chtip .ttr img{width:30px;border-radius:3px}
+  #chtip .ttr u{height:3px}
+  #chtip .ttnote{font-size:10.5px;margin-bottom:4px}
+  #chtip .ttsep{margin:4px 0 1px;font-size:10px}
+  #chtip .ttup{font-size:11px}
+}
+.chdescd summary{cursor:pointer;font-size:12px;color:var(--muted);margin-top:2px}
+.chdescd[open] summary{margin-bottom:2px}
 /* bublina grafů kanálu = stejná jako ve Výrobě (#sttip) + náhled videa */
 #chtip{position:fixed;left:0;top:0;z-index:999;min-width:230px;max-width:min(360px,calc(100vw - 16px));padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.45);font-size:13px;pointer-events:none;opacity:0;transition:opacity .18s,transform .14s cubic-bezier(.2,.8,.2,1)}
 #chtip.show{opacity:1}
@@ -1019,7 +1052,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$)/;
-const APP_VERSION = '2026-11-29.194';
+const APP_VERSION = '2026-11-29.195';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -4945,6 +4978,7 @@ function showChannel(from) {
   }
   // ---- bublina (najetí myší / ťuk): celkem + každé video s náhledem, jako ve Výrobě ----
   function tipHtml(cd, k) {
+    const mob = matchMedia('(hover: none)').matches, nG = mob ? 3 : 7, nP = mob ? 3 : 8; // 📱 malá bublina: jen 3 videa
     const x = cd.bk[k], head = cd.unit === 'hod' ? `${k}:00–${k + 1}:00` : bkLabel(x, cd.unit);
     const row = (y, val, p) => `<div class="ttr ttv"><img src="https://i.ytimg.com/vi/${esc(y.id)}/mqdefault.jpg" alt=""><span>${KD[kind(y)].ic} ${esc(trT(y.t))}</span><b>${val}</b><u><s style="width:${Math.max(2, p)}%;background:${KD[kind(y)].col}"></s></u></div>`;
     const up = cd.all.filter(y => pubT(y) >= x.a && pubT(y) < x.b);
@@ -4953,13 +4987,13 @@ function showChannel(from) {
       const tot = cd.vals[k] || 0, per = cd.per.map(p => [p.x, p.g[k]]).filter(p => p[1] >= 1).sort((p, q) => q[1] - p[1]);
       const live = x.b > Date.now(), rough = tot >= 1 && cd.est?.[k] / tot > .5;
       const note = (live ? `<div class="ttnote">⏳ ${cd.unit === 'hour' ? 'tahle hodina' : 'dnes'} ještě běží – zatím do ${new Date().toLocaleTimeString('cs', {hour:'2-digit', minute:'2-digit'})}</div>` : '')
-        + (rough ? '<div class="ttnote">○ jen rozpočítaný odhad – v tu dobu se videa víc než den neměřila (výpadek robota / video nalezené pozdě), skutečný den mohl mít víc i míň</div>' : '');
-      return `<div class="tth"><span>${head}</span><b>${tot >= 1 ? '≈ ' + n(tot) : '—'}</b></div>${note}${per.length ? per.slice(0, 7).map(([y, v]) => row(y, n(v), v / tot * 100)).join('') + (per.length > 7 ? `<div class="ttsep">+ dalších ${per.length - 7} videí</div>` : '') : '<div class="ch">V tu dobu stránka nic neměřila.</div>'}
-        ${up.length ? `<div class="ttsep">vydal</div>${up.map(y => `<div class="ttup">${KD[kind(y)].ic} ${esc(trT(y.t))}</div>`).join('')}` : ''}`;
+        + (rough ? `<div class="ttnote">○ jen rozpočítaný odhad${mob ? '' : ' – v tu dobu se videa víc než den neměřila (výpadek robota / video nalezené pozdě), skutečný den mohl mít víc i míň'}</div>` : '');
+      return `<div class="tth"><span>${head}</span><b>${tot >= 1 ? '≈ ' + n(tot) : '—'}</b></div>${note}${per.length ? per.slice(0, nG).map(([y, v]) => row(y, n(v), v / tot * 100)).join('') + (per.length > nG ? `<div class="ttsep">+ dalších ${per.length - nG} videí</div>` : '') : '<div class="ch">V tu dobu stránka nic neměřila.</div>'}
+        ${up.length ? `<div class="ttsep">vydal</div>${up.slice(0, mob ? 2 : 8).map(y => `<div class="ttup">${KD[kind(y)].ic} ${esc(trT(y.t))}</div>`).join('')}` : ''}`;
     }
     const l = (cd.kind ? up.filter(y => kind(y) === cd.kind) : up).sort((p, q) => (q.views || 0) - (p.views || 0)), vmax = Math.max(1, ...l.map(y => y.views || 0));
     const hv = cd.kind ? (cd.vals[k] != null ? 'typicky ' + n(cd.vals[k]) : '—') : `${l.length} ${l.length === 1 ? 'video' : l.length > 1 && l.length < 5 ? 'videa' : 'videí'}`;
-    return `<div class="tth"><span>${head}</span><b>${hv}</b></div>${l.length ? l.slice(0, 8).map(y => row(y, n(y.views), (y.views || 0) / vmax * 100)).join('') + (l.length > 8 ? `<div class="ttsep">+ dalších ${l.length - 8}</div>` : '') : '<div class="ch">Nic nevydal.</div>'}`;
+    return `<div class="tth"><span>${head}</span><b>${hv}</b></div>${l.length ? l.slice(0, nP).map(y => row(y, n(y.views), (y.views || 0) / vmax * 100)).join('') + (l.length > nP ? `<div class="ttsep">+ dalších ${l.length - nP}</div>` : '') : '<div class="ch">Nic nevydal.</div>'}`;
   }
   function tipShow(cd, k, cx, cy, below) {
     const el = chTipEl(), html = tipHtml(cd, k), was = el.classList.contains('show');
@@ -4999,7 +5033,9 @@ function showChannel(from) {
         <div class="ch"><b>${n(x.views)}</b> zhl. · ${fmtD(pubT(x))} (${ago(x.ageH)}) · ${KD[kind(x)].ic}${r != null ? ` · <b class="${r >= 2 ? 'hotx' : r < .5 ? 'lowx' : ''}">${dec(r)}× obvyklého</b>` : ' · 🆕 ještě roste'}${b ? '' : ' · <span title="Stránka ho mezi Brawl videa nepočítá">není Brawl</span>'}</div></div>
       <button class="chgraph" data-chhist="${esc(x.id)}" title="Velký graf zhlédnutí, porovnání a pořadí mezi posledními 10 videi kanálu (šedě = typicky u kanálu)">${pts.length >= 3 ? histSvg(pts, 120, 34, false, bandOf(x, all)) : '<span class="ch">bez grafu</span>'}<span>📈</span></button></div>`; };
   const seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-chf="${k}:${v}" class="${V[k] === v ? 'on' : ''}">${l}</button>`).join('')}</span>`;
-  const card = (m, ic, label, val, arr, sub, tip) => `<button class="chcard${V.metric === m ? ' on' : ''}" data-chm="${m}" title="${esc(tip)}"><span class="cl">${ic} ${label}</span><b>${val}</b><span class="ca">${arr || '&nbsp;'}</span>${sub ? `<span class="cs">${sub}</span>` : ''}</button>`;
+  // (📱 na mobilu krátký popisek – Zhlédnutí / Video / Short / Stream / Vydáno, ať se 4 karty vejdou vedle sebe)
+  const CSHORT = {views:'Zhlédnutí', video:'Video', short:'Short', live:'Stream', uploads:'Vydáno'};
+  const card = (m, ic, label, val, arr, sub, tip) => `<button class="chcard${V.metric === m ? ' on' : ''}" data-chm="${m}" title="${esc(tip)}"><span class="cl">${ic} <span class="lf">${label}</span><span class="ls">${CSHORT[m] || label}</span></span><b>${val}</b><span class="ca">${arr || '&nbsp;'}</span>${sub ? `<span class="cs">${sub}</span>` : ''}</button>`;
   const inR = (l, r) => l.filter(x => pubT(x) >= r.a && pubT(x) < r.b);
   // 🎬/📱 (29/11) HLAVNÍ typ obsahu = čeho kanál vydává aspoň 15 % (za poslední 4 měsíce, když tam je aspoň 8 videí);
   // typ, kterého vydává jen pár (shorts u kanálu na videa, videa u shorts kanálu, občasný stream), se schová do „⚙️ Pokročilé“
@@ -5068,7 +5104,7 @@ function showChannel(from) {
       return `<button class="chday" data-k="${k}">${img ? `<img src="https://i.ytimg.com/vi/${esc(best.id)}/mqdefault.jpg" alt="" loading="lazy">` : ''}<span class="cnt">${ct.video ? `<i class="kv">${ct.video}</i>` : ''}${ct.short ? `<i class="ks">${ct.short}</i>` : ''}${ct.live ? `<i class="kl">${ct.live}</i>` : ''}</span></button>`; }).join('');
     return `<div class="chmain"><svg class="chsvg" data-tip="main" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${ax}${body}</svg>
       <div class="chstrip" data-tip="main" style="grid-template-columns:repeat(${nb},minmax(0,1fr));margin:0 ${Rr}px 0 ${L}px">${strip}</div>
-      <div class="ch chlegend">${m === 'views' ? `👁 ≈ zhlédnutí za den <b>${SRCL[src]}</b> (○ = jen rozpočítaný odhad, čárkovaně = dnes zatím)` : m === 'uploads' ? `📤 vydaná videa <b>(${SRCL[src]})</b>` : `${KD[m].ic} typické zhlédnutí vydaných ${KD[m].n} (čárkovaně = za celé období)`} · pod grafem kdy vydal: <i class="kv">●</i> video <i class="ks">●</i> short <i class="kl">●</i> živě (číslo = kolik) · najeď myší pro detail, klik = otevřít</div></div>`;
+      <div class="ch chlegend">${m === 'views' ? `👁 ≈ zhlédnutí za den <b>${SRCL[src]}</b> (○ = jen rozpočítaný odhad, čárkovaně = dnes zatím)` : m === 'uploads' ? `📤 vydaná videa <b>(${SRCL[src]})</b>` : `${KD[m].ic} typické zhlédnutí vydaných ${KD[m].n} (čárkovaně = za celé období)`} · pod grafem kdy vydal: <i class="kv">●</i> video <i class="ks">●</i> short <i class="kl">●</i> živě<span class="lgx"> (číslo = kolik) · najeď myší pro detail, klik = otevřít</span></div></div>`;
   }
   // 📆 po měsících: jak se mu dařilo (typické video / short / stream), kolik vydal, zhlédnutí
   // l = všechna videa měsíce (typické video/short/stream), lf/g/views = jen vybraný obsah (grafy z videí / shorts / všeho)
@@ -5153,7 +5189,7 @@ function showChannel(from) {
     const head = `<div class="chhead">${sn.thumbnails ? `<img class="chav" src="${esc(sn.thumbnails.medium?.url || sn.thumbnails.default?.url || '')}" alt="">` : '<span class="chav chav0">👥</span>'}
         <div class="chhd"><h3><a href="https://www.youtube.com/channel/${esc(chId)}" target="_blank" rel="noopener" title="Otevřít kanál na YouTube">${esc(sn.title || from.ch)} ↗</a></h3>
         <div class="ch">${[st.hiddenSubscriberCount ? '' : `<b>${n(st.subscriberCount != null ? +st.subscriberCount : from.subs)}</b> odběratelů`, st.viewCount ? `${n(+st.viewCount)} zhlédnutí celkem` : '', st.videoCount ? `${n(+st.videoCount)} videí` : '', sn.country ? esc(sn.country) : '', sn.publishedAt ? 'na YouTube od ' + new Date(sn.publishedAt).getFullYear() : ''].filter(Boolean).join(' · ')}</div>
-        ${sn.description ? `<div class="ch chdesc">${esc(sn.description.slice(0, 160))}${sn.description.length > 160 ? '…' : ''}</div>` : ''}</div></div>`;
+        ${sn.description ? `<details class="chdescd"${V.descOpen ?? !matchMedia('(max-width:700px)').matches ? ' open' : ''}><summary>📝 Popis kanálu</summary><div class="ch chdesc">${esc(sn.description.slice(0, 400))}${sn.description.length > 400 ? '…' : ''}</div></details>` : ''}</div></div>`;
     // (29/11) dokud nedorazí aktuální data z YouTube, žádná čísla – dřív se ukázala polovičatá (nižší) a pak „poskočila“
     if (V.first && !V.err) { ov.querySelector('.chbody').innerHTML = `${head}<div class="ch chmsg">${V.msg || '⏳ Načítám aktuální data kanálu z YouTube…'}</div><div class="chskel"></div>`; return; }
     const ks = kindsSplit(all), rel = relOf(all), R = rangeOf(all);
@@ -5209,7 +5245,10 @@ function showChannel(from) {
   paint();
   loadAll(false);
   const close = () => { tipHide(); ov.remove(); };
-  ov.addEventListener('toggle', ev => { if (ev.target.classList?.contains('chadv')) V.adv = ev.target.open; }, true); // ⚙️ Pokročilé zůstane otevřené
+  ov.addEventListener('toggle', ev => { // ⚙️ Pokročilé / 📝 popis kanálu zůstanou otevřené i po překreslení
+    if (ev.target.classList?.contains('chadv')) V.adv = ev.target.open;
+    if (ev.target.classList?.contains('chdescd')) V.descOpen = ev.target.open;
+  }, true);
   ov.addEventListener('change', ev => {
     if (!ev.target.matches('[data-chfrom], [data-chto]')) return;
     V.range = 'custom'; V.from = ov.querySelector('[data-chfrom]').value; V.to = ov.querySelector('[data-chto]').value; V.bk = null; V.lim = 60; paint(); loadAll(false);
