@@ -616,6 +616,29 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .chadv[open] summary{margin-bottom:8px}
 .chcardsadv{border-radius:12px;margin-bottom:10px}
 .chmsg{margin:4px 0 8px}
+/* 📺 (1/12) žebříček YouTube kanálů státu */
+.kanh{font-size:18px;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.kanlist{display:flex;flex-direction:column;gap:6px}
+.kanrow{display:grid;grid-template-columns:34px 112px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:7px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);width:100%}
+.kanrow:hover{border-color:var(--accent)}
+.kanrow .kr{font-size:16px;color:var(--muted);text-align:right}
+.kanrow img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+.kinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kname{font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kstats{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--muted)}
+.kstats b{color:var(--text)}
+.kbar{display:block;height:4px;border-radius:2px;background:var(--panel2);overflow:hidden;margin-top:3px}
+.kbar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.kval{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.kval b{font-size:17px}
+@media (max-width:600px){
+  .kanrow{grid-template-columns:22px 72px minmax(0,1fr);gap:7px;padding:6px 7px}
+  .kanrow img{width:72px}
+  .kanrow .kr{font-size:13px}
+  .kname{font-size:14px}
+  .kstats{font-size:11.5px;gap:0 8px}
+  .kval{display:none}
+}
 .chsaved{gap:8px;align-items:center;margin:2px 0 4px;flex-wrap:wrap}
 .chsaved button{font-size:12px;padding:3px 10px}
 .chskel{height:420px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(90deg,var(--panel2),var(--bg),var(--panel2));background-size:200% 100%;animation:chskel 1.4s linear infinite;opacity:.6}
@@ -1007,6 +1030,7 @@ const PERIODS = {
   month:{label:'📆 Měsíc',        hours:720, ttl:360},
   all:  {label:'🏆 Celá doba',    hours:null, ttl:1440},
   arch: {label:'🗄️ Archiv', local:true},
+  kan:  {label:'📺 YouTube kanály', local:true}, // (1/12) žebříček Brawl youtuberů státu, klik = statistiky kanálu
   star: {label:'⭐ Uložené', local:true},
   cal:  {label:'🗓️ Kalendář', local:true}, // hned vedle ⭐ Uložené
   ideas:{label:'💡 Nápady'},
@@ -1051,7 +1075,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$)/;
-const APP_VERSION = '2026-11-29.197';
+const APP_VERSION = '2026-12-01.198';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -1103,6 +1127,7 @@ const S = {
   period: (location.hash === '#vyr' && (history.replaceState(null, '', location.pathname + location.search), 'vyr'))
     || (() => { try { return sessionStorage.getItem('bt_period_s'); } catch { return null; } })() || 'cal',
   sort: ls('bt_sort', 'views'),
+  kanSort: ls('bt_kanSort', 'v30'), // 📺 YouTube kanály: řazení žebříčku
   type: ls('bt_type', 'all'),
   strict: ls('bt_strict', true),
   auto: ls('bt_auto', true),
@@ -5645,13 +5670,14 @@ function renderHeader() {
   // v Uložených / Kalendáři / Nápadech místo výběru období jen „🎬 Všechna videa“ → vrátí na poslední vybrané období
   // nahoře hlavní části stránky (🎬 Videa / Archiv / Uložené / Kalendář / Nápady), pod nimi menší kategorie: období a stát
   // pořadí: 🗓️ Kalendář (začíná se na něm) · 🎬 Videa · ⭐ Uložené · 💡 Nápady; 🗄️ Archiv je v řadě období (trochu jinak vypadá)
-  const inVideos = TIME_PERIODS.includes(S.period) || S.period === 'arch';
-  const lastP = [...TIME_PERIODS, 'arch'].includes(ls('bt_lastp', 'week')) ? ls('bt_lastp', 'week') : 'week';
+  const inVideos = TIME_PERIODS.includes(S.period) || S.period === 'arch' || S.period === 'kan';
+  const lastP = [...TIME_PERIODS, 'arch', 'kan'].includes(ls('bt_lastp', 'week')) ? ls('bt_lastp', 'week') : 'week';
   $('#tabs').innerHTML = tab('cal') + `<button data-period="${inVideos ? S.period : lastP}" class="${inVideos ? 'on' : ''}">🎬 Videa</button>`
     + tab('star').replace('class="', `${starAlert() ? 'title="Grafik uložil nová videa" ' : ''}class="${starAlert() ? 'staralert ' : ''}`) + tab('ideas')
     + (isOwner() ? tab('vyr').replace('class="', `class="${vyrRunning() ? 'vyrlive ' : ''}`) : '');
   $('#periods').style.display = inVideos ? 'flex' : 'none';
-  $('#periods').innerHTML = TIME_PERIODS.map(tab).join('') + `<button data-period="arch" class="archbtn ${S.period === 'arch' ? 'on' : ''}" title="Archiv – jen z uložených dat, kvótu nebere">${PERIODS.arch.label}</button>`;
+  $('#periods').innerHTML = TIME_PERIODS.map(tab).join('') + `<button data-period="arch" class="archbtn ${S.period === 'arch' ? 'on' : ''}" title="Archiv – jen z uložených dat, kvótu nebere">${PERIODS.arch.label}</button>`
+    + `<button data-period="kan" class="archbtn ${S.period === 'kan' ? 'on' : ''}" title="Všichni Brawl youtubeři státu podle úspěchu – klik = statistiky kanálu (jen z uložených dat, kvótu nebere)">${PERIODS.kan.label}</button>`;
   STICK = stickFor(); setTimeout(applyStick); // 📱 přilepit záložky (stránka se někdy kreslí bez renderMain)
   $('#countries').style.display = S.period === 'ideas' || S.period === 'star' || S.period === 'cal' || S.period === 'vyr' ? 'none' : 'flex';
   // 🖱️ státy jdou přetáhnout myší (na mobilu podržet prst) na jiné místo v řadě
@@ -5669,6 +5695,9 @@ function renderHeader() {
     $('#controls').innerHTML = '<span>Uložená videa ze všech států.</span>';
   } else if (S.period === 'arch') {
     $('#controls').innerHTML = sortSel + common + '<span>Archiv je jen z uložených dat – nic nestahuje a kvótu nebere.</span>';
+  } else if (S.period === 'kan') {
+    const ks = S.kanSort || 'v30';
+    $('#controls').innerHTML = `<label>Řadit <select data-set="kanSort">${opt('v30', ks, '🏆 Zhlédnutí za 30 dní')}${opt('typ', ks, '🎯 Typické video')}${opt('best', ks, '💥 Největší hit za 30 dní')}${opt('subs', ks, '👥 Odběratelé')}${opt('n30', ks, '📤 Nejvíc videí za 30 dní')}${opt('new', ks, '🕐 Naposledy vydal')}</select></label>` + common + '<span>Jen z uložených dat – kvótu nebere. Klik na kanál = statistiky.</span>';
   } else {
     $('#controls').innerHTML = `
       ${sortSel}
@@ -5711,7 +5740,7 @@ async function showCountry(force) {
 }
 async function showCountryInner(force) {
   const token = ++S.loadToken, c = C(S.country), p = S.period;
-  if (p === 'arch' || p === 'star' || p === 'cal' || p === 'vyr') { renderMain(); return; }
+  if (p === 'arch' || p === 'kan' || p === 'star' || p === 'cal' || p === 'vyr') { renderMain(); return; }
   if (healFromArchive(c.id, p) && REMOTE === DRIVE_BACKEND) { clearTimeout(SYNC.timer); SYNC.timer = setTimeout(() => syncPush(), 4000); } // 🩹 vypadlá videa zpět
   let set = getSet(c.id, p);
   // Při zapnuté auto-aktualizaci jsou novinky/týden zastaralé po uplynutí intervalu (i když stránka byla mezitím zavřená)
@@ -6409,9 +6438,51 @@ function renderMain() {
   else if (S.period === 'cal') renderCal();
   else if (S.period === 'vyr') renderVyroba();
   else if (S.period === 'star') renderStars();
+  else if (S.period === 'kan') renderChannels();
   else renderCountry(S.period === 'arch' ? getArchive(S.country) : S.period === 'all' ? allTimeSet(S.country) : getSet(S.country, S.period), C(S.country), S.period);
   fillBands(); // šedá pásma do malých grafů postupně, až po vykreslení
 }
+// ---------- 📺 (1/12) YouTube kanály: všichni Brawl youtubeři státu podle úspěchu ----------
+// Jen z uložených dat (Novinky, Týden, Měsíc, Celá doba, Archiv – stejný filtr jako seznamy videí), kvótu nebere.
+// „Úspěch“ = zhlédnutí videí vydaných za posledních 30 dní; jde řadit i podle typického videa, hitu, odběrů…
+// Klik na kanál = stejné statistiky jako přes „👥 odběr.“ u videa (showChannel).
+let KAN_LIM = 100;
+function renderChannels() {
+  const c = C(S.country), now = Date.now(), D = 864e5, byId = new Map();
+  for (const x of prepare([...TIME_PERIODS.flatMap(p => getSet(c.id, p)?.items || []), ...(getArchive(c.id)?.items || [])], c)) {
+    if (!x.chId) continue; const o = byId.get(x.id); if (!o || (x.views || 0) > (o.views || 0)) byId.set(x.id, x);
+  }
+  const by = new Map(); for (const x of byId.values()) (by.get(x.chId) || by.set(x.chId, []).get(x.chId)).push(x);
+  const db = chDb(c.id), med = l => l.length ? quant(l.map(x => x.views || 0).sort((a, b) => a - b), .5) : null;
+  let rows = [...by.entries()].map(([chId, l]) => {
+    l.sort((a, b) => new Date(b.pub) - new Date(a.pub));
+    const v30 = l.filter(x => now - new Date(x.pub) < 30 * D), old = v30.filter(x => now - new Date(x.pub) > 2 * D);
+    const best = [...(v30.length ? v30 : l)].sort((a, b) => (b.views || 0) - (a.views || 0))[0];
+    return {chId, l, name:l[0].ch || '', subs:Math.max(0, ...l.map(x => x.subs || 0)) || null, v30, views30:v30.reduce((s, x) => s + (x.views || 0), 0),
+      typ:med(old.length >= 2 ? old : l.filter(x => now - new Date(x.pub) > 2 * D)), best, last:+new Date(l[0].pub), pin:!!db[chId]?.manual, saved:!!kvRaw(chsKey(chId))};
+  });
+  const q = fold(S.q || '').trim(); if (q) rows = rows.filter(r => fold(r.name).includes(q));
+  const key = {v30:r => r.views30, typ:r => r.typ || 0, best:r => r.v30.length ? r.best.views || 0 : 0, subs:r => r.subs || 0, n30:r => r.v30.length * 1e12 + r.views30, new:r => r.last}[S.kanSort] || (r => r.views30);
+  rows.sort((a, b) => key(b) - key(a) || b.views30 - a.views30);
+  const barKey = S.kanSort === 'new' || S.kanSort === 'n30' ? (r => r.views30) : key, top = Math.max(1, ...rows.map(barKey)), lbl ={v30:'zhl. za 30 dní', typ:'typicky', best:'největší hit', subs:'odběratelů', n30:'videí za 30 dní', new:'naposledy'}[S.kanSort] || 'zhl. za 30 dní';
+  const val = r => S.kanSort === 'typ' ? n(r.typ) : S.kanSort === 'best' ? n(r.v30.length ? r.best.views : 0) : S.kanSort === 'subs' ? n(r.subs) : S.kanSort === 'n30' ? String(r.v30.length) : S.kanSort === 'new' ? ago((now - r.last) / 3600e3) : n(r.views30);
+  const row = (r, i) => `<button class="kanrow" data-kan="${esc(r.chId)}" title="Statistiky kanálu ${esc(r.name)}">
+      <b class="kr">${i + 1}.</b><img src="https://i.ytimg.com/vi/${esc(r.best.id)}/mqdefault.jpg" alt="" loading="lazy">
+      <span class="kinfo"><span class="kname">${r.pin ? '📌 ' : ''}${esc(r.name)}${r.saved ? ' <span class="ch" title="Statistiky kanálu jsou uložené na Disku">💾</span>' : ''}</span>
+        <span class="ch">${r.subs ? n(r.subs) + ' odběr. · ' : ''}naposledy ${ago((now - r.last) / 3600e3)}</span>
+        <span class="kstats"><span><b>${n(r.views30)}</b> zhl. za 30 dní</span><span><b>${r.v30.length}</b> ${r.v30.length === 1 ? 'video' : r.v30.length > 1 && r.v30.length < 5 ? 'videa' : 'videí'}</span>${r.typ ? `<span>typicky <b>${n(r.typ)}</b></span>` : ''}${S.kanSort === 'best' && r.v30.length ? `<span>hit <b>${n(r.best.views)}</b></span>` : ''}</span>
+        <span class="kbar"><i style="width:${Math.max(1, Math.min(100, barKey(r) / top * 100)).toFixed(1)}%"></i></span></span>
+      <span class="kval"><b>${val(r)}</b><span class="ch">${lbl}</span></span></button>`;
+  $('#main').innerHTML = `<h2 class="kanh">📺 YouTube kanály – ${esc(c.name)} <span class="ch">${rows.length} Brawl ${rows.length === 1 ? 'youtuber' : rows.length > 1 && rows.length < 5 ? 'youtubeři' : 'youtuberů'}${q ? ' (hledání)' : ''}</span></h2>
+    ${rows.length ? `<div class="kanlist">${rows.slice(0, KAN_LIM).map(row).join('')}</div>${rows.length > KAN_LIM ? `<div class="row"><button data-kanmore>Ukázat další (${rows.length - KAN_LIM})</button></div>` : ''}`
+      : `<div class="empty">${q ? 'Žádný kanál s tímhle jménem.' : 'Zatím žádná data – načti pro tenhle stát Novinky, Týden nebo Měsíc.'}</div>`}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-kan], [data-kanmore]'); if (!b) return;
+  if (b.hasAttribute('data-kanmore')) { KAN_LIM += 100; renderChannels(); return; }
+  const c = C(S.country), it = [...TIME_PERIODS.flatMap(p => getSet(c.id, p)?.items || []), ...(getArchive(c.id)?.items || [])].find(x => x.chId === b.dataset.kan);
+  showChannel({chId:b.dataset.kan, ch:it?.ch || '', c, subs:it?.subs ?? null});
+});
 // ---------- 🛠️ Výroba: průběh DABINGU a AUTO EDITU z PC (i na mobilu) ----------
 // Programy na PC zapisují vyroba_dabing.json / vyroba_edit.json do složky na G: (Google Drive pro počítač je nahraje,
 // tools/vyroba_stav.py). Tady se jen čtou přes Disk – co 5 s, dokud je záložka otevřená. Nic se nikam neposílá.
@@ -7041,7 +7112,7 @@ document.addEventListener('click', e => {
     ideaBodyFill(); return;
   }
   if (b.dataset.ideasec !== undefined) { S.ideaSec = b.dataset.ideasec || null; renderMain(); scrollTo(0, 0); return; }
-  if (b.dataset.period) { S.view = null; S.period = b.dataset.period; ss('bt_period', S.period); try { sessionStorage.setItem('bt_period_s', S.period); } catch {} if (TIME_PERIODS.includes(S.period) || S.period === 'arch') ss('bt_lastp', S.period); show();
+  if (b.dataset.period) { S.view = null; S.period = b.dataset.period; ss('bt_period', S.period); try { sessionStorage.setItem('bt_period_s', S.period); } catch {} if (TIME_PERIODS.includes(S.period) || S.period === 'arch' || S.period === 'kan') ss('bt_lastp', S.period); show();
     if (S.period === 'vyr') ytHledej(true); } // 📺 nejnovější video (i neveřejné) – klik smí obnovit přihlášení k YouTube
   else if (b.dataset.startab) renderMain();
   else if (b.id === 'btnExport') exportData();
