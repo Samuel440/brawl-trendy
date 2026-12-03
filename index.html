@@ -616,6 +616,17 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .chadv[open] summary{margin-bottom:8px}
 .chcardsadv{border-radius:12px;margin-bottom:10px}
 .chmsg{margin:4px 0 8px}
+/* 🧪 (3/12) Bugy & leaky – speciální karta mezi státy */
+.hubbtn{background:linear-gradient(135deg,#7b2ff7,#f107a3);color:#fff;border-color:transparent;font-weight:800}
+.hubbtn.on{box-shadow:0 0 0 2px var(--accent);color:#fff}
+.hubchips{gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.hubchip{border-radius:999px;padding:5px 12px;font-size:13px}
+.hubchip.on{background:var(--accent);color:#111;border-color:var(--accent);font-weight:700}
+.hubchip.on .ch{color:#111}
+.hubtopics .hubchip{font-size:12px;padding:3px 10px}
+.hubtag{background:color-mix(in srgb,#b03cff 22%,transparent);border-color:#b03cff;color:var(--text)}
+.hubsrc{gap:8px;align-items:center;margin-bottom:10px}
+.hubsrc button{font-size:12px;padding:3px 10px}
 /* 📺 (1/12) žebříček YouTube kanálů státu */
 .kanh{font-size:18px;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .kanlist{display:flex;flex-direction:column;gap:6px}
@@ -1036,6 +1047,7 @@ const PERIODS = {
   all:  {label:'🏆 Celá doba',    hours:null, ttl:1440},
   arch: {label:'🗄️ Archiv', local:true},
   kan:  {label:'📺 YouTube kanály', local:true}, // (1/12) žebříček Brawl youtuberů státu, klik = statistiky kanálu
+  hub:  {label:'🧪 Bugy & leaky', local:true},  // (3/12) bugy, leaky, taktiky, secrety… ze všech států (speciální karta mezi státy)
   star: {label:'⭐ Uložené', local:true},
   cal:  {label:'🗓️ Kalendář', local:true}, // hned vedle ⭐ Uložené
   ideas:{label:'💡 Nápady'},
@@ -1079,8 +1091,8 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Velká data (videa, kanály, archiv, ⭐, nápady, překlady…) jsou v IndexedDB – unese stovky MB, ne jen 5 MB jako localStorage.
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
-const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$)/;
-const APP_VERSION = '2026-12-01.199';
+const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
+const APP_VERSION = '2026-12-03.200';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -1133,6 +1145,7 @@ const S = {
     || (() => { try { return sessionStorage.getItem('bt_period_s'); } catch { return null; } })() || 'cal',
   sort: ls('bt_sort', 'views'),
   kanSort: ls('bt_kanSort', 'v30'), // 📺 YouTube kanály: řazení žebříčku
+  hubSort: ls('bt_hubSort', 'new'), hubDays: ls('bt_hubDays', '7'), hubCat: '*', hubTopic: '', // 🧪 Bugy & leaky
   type: ls('bt_type', 'all'),
   strict: ls('bt_strict', true),
   auto: ls('bt_auto', true),
@@ -2624,6 +2637,11 @@ function mergeKey0(k, mine, theirs) {
   if (k === 'bt_new') { const out = {...theirs, ...mine}; if (theirs._robot && (!mine._robot || (theirs._robot.at || 0) > (mine._robot.at || 0))) out._robot = theirs._robot; return pruneNew(out); }
   if (k === 'bt_tomb') { const out = {...theirs}; for (const [x, t] of Object.entries(mine)) out[x] = Math.max(out[x] || 0, t); return out; }
   if (/^bt_log/.test(k)) { const seen = new Set(mine.map(e => e.t + e.x)); return [...mine, ...theirs.filter(e => !seen.has(e.t + e.x))].sort((a, b) => b.t - a.t).slice(0, 5000); }
+  // 🧪 nalezené leaky/bugy: sjednotit podle videa (víc zhlédnutí = novější čísla), čas posledního hledání ten pozdější
+  if (k === 'bt_hub') {
+    const by = new Map(); for (const x of [...(theirs.items || []), ...(mine.items || [])]) { const o = by.get(x.id); if (!o || (x.views || 0) >= (o.views || 0)) by.set(x.id, x); }
+    return {...theirs, ...mine, searchTs:Math.max(mine.searchTs || 0, theirs.searchTs || 0), items:[...by.values()]};
+  }
   // 💾 uložená videa kanálu (panel kanálu): sjednotit podle videa (novější čísla vyhrají), kanál z novější aktualizace
   if (/^bt_chs_/.test(k)) {
     const by = new Map(); for (const x of [...(theirs.items || []), ...(mine.items || [])]) { const o = by.get(x.id); if (!o || (x.st || 0) >= (o.st || 0)) by.set(x.id, x); }
@@ -5675,7 +5693,7 @@ function renderHeader() {
   // v Uložených / Kalendáři / Nápadech místo výběru období jen „🎬 Všechna videa“ → vrátí na poslední vybrané období
   // nahoře hlavní části stránky (🎬 Videa / Archiv / Uložené / Kalendář / Nápady), pod nimi menší kategorie: období a stát
   // pořadí: 🗓️ Kalendář (začíná se na něm) · 🎬 Videa · ⭐ Uložené · 💡 Nápady; 🗄️ Archiv je v řadě období (trochu jinak vypadá)
-  const inVideos = TIME_PERIODS.includes(S.period) || S.period === 'arch' || S.period === 'kan';
+  const inVideos = TIME_PERIODS.includes(S.period) || S.period === 'arch' || S.period === 'kan' || S.period === 'hub';
   const lastP = [...TIME_PERIODS, 'arch', 'kan'].includes(ls('bt_lastp', 'week')) ? ls('bt_lastp', 'week') : 'week';
   $('#tabs').innerHTML = tab('cal') + `<button data-period="${inVideos ? S.period : lastP}" class="${inVideos ? 'on' : ''}">🎬 Videa</button>`
     + tab('star').replace('class="', `${starAlert() ? 'title="Grafik uložil nová videa" ' : ''}class="${starAlert() ? 'staralert ' : ''}`) + tab('ideas')
@@ -5686,7 +5704,9 @@ function renderHeader() {
   STICK = stickFor(); setTimeout(applyStick); // 📱 přilepit záložky (stránka se někdy kreslí bez renderMain)
   $('#countries').style.display = S.period === 'ideas' || S.period === 'star' || S.period === 'cal' || S.period === 'vyr' ? 'none' : 'flex';
   // 🖱️ státy jdou přetáhnout myší (na mobilu podržet prst) na jiné místo v řadě
-  $('#countries').innerHTML = countryOrder().map(c => `<button data-country="${c.id}" draggable="true" data-drag="country" data-id="${c.id}" title="Přetáhni na jiné místo v řadě" class="${S.country === c.id ? 'on' : costAttr(openCost(c, S.period))}">${flag(c)}${esc(c.name)}</button>`).join('');
+  // 🧪 speciální karta mezi státy: bugy, leaky, taktiky, secrety… ze všech států najednou
+  $('#countries').innerHTML = `<button data-period="hub" class="hubbtn ${S.period === 'hub' ? 'on' : ''}" title="Bugy, leaky, taktiky, secrety a updaty Brawl Stars ze všech států – nejnovější první, rozdělené podle kategorie a tématu sezóny">🧪 Bugy & leaky</button>`
+    + countryOrder().map(c => `<button data-country="${c.id}" draggable="true" data-drag="country" data-id="${c.id}" title="Přetáhni na jiné místo v řadě" class="${S.country === c.id && S.period !== 'hub' ? 'on' : costAttr(openCost(c, S.period))}">${flag(c)}${esc(c.name)}</button>`).join('');
   const opt = (v, cur, l) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`;
   const seg = (v, l) => `<button data-type="${v}" class="${S.type === v ? 'on' : ''}">${l}</button>`;
   // ostatní volby jsou v ⚙️ Nastavení
@@ -5700,6 +5720,9 @@ function renderHeader() {
     $('#controls').innerHTML = '<span>Uložená videa ze všech států.</span>';
   } else if (S.period === 'arch') {
     $('#controls').innerHTML = sortSel + common + '<span>Archiv je jen z uložených dat – nic nestahuje a kvótu nebere.</span>';
+  } else if (S.period === 'hub') {
+    $('#controls').innerHTML = `<label>Za <select data-set="hubDays">${opt('1', S.hubDays, '24 h')}${opt('3', S.hubDays, '3 dny')}${opt('7', S.hubDays, 'týden')}${opt('30', S.hubDays, '30 dní')}</select></label>
+      <label>Řadit <select data-set="hubSort">${opt('new', S.hubSort, '🕐 Nejnovější')}${opt('vph', S.hubSort, '🚀 Nejrychleji roste')}${opt('views', S.hubSort, '👁 Nejvíc zhlédnutí')}</select></label>` + common + '<span>Všechny státy · videa i shorts z YouTube (TikTokeři je sem nahrávají taky).</span>';
   } else if (S.period === 'kan') {
     const ks = S.kanSort || 'v30';
     $('#controls').innerHTML = `<label>Řadit <select data-set="kanSort">${opt('v30', ks, '🏆 Zhlédnutí za měsíc')}${opt('typ', ks, '🎯 Typické video')}${opt('best', ks, '💥 Největší hit za 30 dní')}${opt('subs', ks, '👥 Odběratelé')}${opt('n30', ks, '📤 Nejvíc videí za 30 dní')}${opt('new', ks, '🕐 Naposledy vydal')}</select></label>` + common + '<span>Jen z uložených dat – kvótu nebere. Klik na kanál = statistiky.</span>';
@@ -5745,7 +5768,7 @@ async function showCountry(force) {
 }
 async function showCountryInner(force) {
   const token = ++S.loadToken, c = C(S.country), p = S.period;
-  if (p === 'arch' || p === 'kan' || p === 'star' || p === 'cal' || p === 'vyr') { renderMain(); return; }
+  if (p === 'arch' || p === 'kan' || p === 'hub' || p === 'star' || p === 'cal' || p === 'vyr') { renderMain(); return; }
   if (healFromArchive(c.id, p) && REMOTE === DRIVE_BACKEND) { clearTimeout(SYNC.timer); SYNC.timer = setTimeout(() => syncPush(), 4000); } // 🩹 vypadlá videa zpět
   let set = getSet(c.id, p);
   // Při zapnuté auto-aktualizaci jsou novinky/týden zastaralé po uplynutí intervalu (i když stránka byla mezitím zavřená)
@@ -6444,6 +6467,7 @@ function renderMain() {
   else if (S.period === 'vyr') renderVyroba();
   else if (S.period === 'star') renderStars();
   else if (S.period === 'kan') renderChannels();
+  else if (S.period === 'hub') renderHub();
   else renderCountry(S.period === 'arch' ? getArchive(S.country) : S.period === 'all' ? allTimeSet(S.country) : getSet(S.country, S.period), C(S.country), S.period);
   fillBands(); // šedá pásma do malých grafů postupně, až po vykreslení
 }
@@ -6506,6 +6530,93 @@ function renderChannels() {
       : `<div class="empty">${q ? 'Žádný kanál s tímhle jménem.' : 'Zatím žádná data – načti pro tenhle stát Novinky, Týden nebo Měsíc.'}</div>`}`;
   fetchAvatars(rows.slice(0, KAN_LIM).map(r => r.chId)); // chybějící loga dotáhnout (1 dotaz na 50 kanálů, pak uložená)
 }
+// ---------- 🧪 (3/12) Bugy & leaky: bugy, leaky, taktiky, secrety, updaty… ze VŠECH států najednou ----------
+// TikTok nemá veřejné vyhledávání (a obcházet jeho ochranu nejde) → bereme YouTube videa i shorts (TikTokeři je tam
+// nahrávají taky): všechno, co stránka zná ze všech států, + 2× denně cílené hledání nejnovějších leaků a bugů (2 hledání
+// ze 100). Video se samo zařadí do kategorie podle názvu (víc jazyků) a k tématu sezóny (slova sezóny / brawler).
+const HUB_CATS = [
+  ['leak', '🔮 Leaky', /leak|sneak ?peek|утечк|слив|filtrad|vazad|vazou|durchgesickert|fuite|sızıntı|リーク|유출|spoiler|brawl ?talk|первый взгляд|únik|uniklo|uniknut/i],
+  ['bug', '🐞 Bugy', /\bbug|glitch|баг|глитч|exploit|błąd|fehler|\berror|broken|kaputt|버그|バグ|rozbit|bugovan|\bchyb[ay]\b/i],
+  ['secret', '🤫 Secrety', /secret|segret|geheim|secreto|segredo|sekret|секрет|gizli|秘密|비밀|easter ?egg|hidden|nascost|versteck|cach[ée]|oculto|escondid|ukryt|скрыт|tajn|tajemstv/i],
+  ['tactic', '🧠 Taktiky', /\btips?\b|tricks?\b|tactic|strateg|guide|how to|best build|counter|trucch|consigl|tipp|astuce|truco|dica|porad|совет|фишк|taktik|ipucu|攻略|コツ|팁|공략|tutorial|návod|\btrik|\brady?\b|jak (vyhr|dostat|získat|porazit)/i],
+  ['update', '🆕 Updaty', /update|patch|balance|buff|nerf|aggiornament|aktualisier|mise à jour|actualizaci|atualiza|aktualizac|обновлени|güncelleme|アプデ|업데이트|apdejt|aktualizace/i],
+  ['free', '🎁 Odměny', /free|gratis|reward|kostenlos|gratuit|gr[aá]tis|darmo|бесплатн|bedava|ücretsiz|무료|無料|zdarma|odměn|nagrod|ricompens|recompens/i],
+  ['new', '🦸 Brawleři & skiny', /new brawler|nuovo brawler|neuer brawler|nouveau brawler|nuevo brawler|novo brawler|nowy (zadymiarz|brawler)|нов(ый|ого) бравлер|hypercharge|hiperc|\bskin|скин|スキン|스킨|nový brawler|skiny?\b/i],
+];
+// kategorie podle názvu (víc jazyků) i podle jeho českého překladu, když už ho stránka má
+const hubCats = it => HUB_CATS.filter(c => c[2].test(it.t) || (TR[it.t] && c[2].test(TR[it.t]))).map(c => c[0]);
+const HUB_Q = ['brawl stars leak|sneak peek|brawl talk', 'brawl stars bug|glitch|secret|trick'];
+let HUB_BUSY = false, HUB_TRIED = 0;
+async function hubSearch(force) {
+  const h = ls('bt_hub', {items:[]});
+  if (HUB_BUSY || !S.key || !searchLeft() || (!force && Date.now() - (h.searchTs || 0) < 12 * 3600e3)) return 0;
+  HUB_BUSY = true; HUB_TRIED = Date.now();
+  try {
+    const after = isoNoMs(new Date(Date.now() - 3 * 864e5)); let ids = [];
+    for (const q of HUB_Q) { const s = await api('search', {part:'snippet', type:'video', order:'date', maxResults:50, q, publishedAfter:after}); ids.push(...(s.items || []).map(i => i.id.videoId).filter(Boolean)); }
+    const have = new Set((h.items || []).map(x => x.id)); ids = [...new Set(ids)].filter(id => !have.has(id));
+    const now = Date.now(), got = ids.length ? (await details(ids)).map(it => ({...classify(it), st:now})) : [];
+    // zhlédnutí čerstvých (do 3 dní) obnovit – rostou nejrychleji (1 dotaz na 50 videí)
+    const stale = (h.items || []).filter(x => now - new Date(x.pub) < 3 * 864e5 && now - (x.st || 0) > 3 * 3600e3).slice(0, 100).map(x => x.id);
+    const fresh = new Map((stale.length ? await details(stale) : []).map(it => [it.id, {...classify(it), st:now}]));
+    const items = [...got, ...(h.items || []).map(x => fresh.get(x.id) || x)].filter(x => now - new Date(x.pub) < 30 * 864e5).slice(0, 1500);
+    ss('bt_hub', {items, searchTs:now, ts:now});
+    logEvent(`🧪 bugy & leaky: +${got.length} nových videí`);
+    return got.length;
+  } catch (e) { status(e.message, true); return 0; }
+  finally { HUB_BUSY = false; }
+}
+let HUB_LIM = 60;
+function renderHub() {
+  const now = Date.now(), win = (+S.hubDays || 7) * 864e5, by = new Map();
+  // všechno, co stránka zná ze všech států (jen Brawl, ne zablokované), + nalezené leaky/bugy
+  for (const e of allVideos().values()) if (now - new Date(e.x.pub) < win) by.set(e.x.id, {x:e.x, c:e.c});
+  for (const x of ls('bt_hub', {items:[]}).items || []) {
+    if (by.has(x.id) || !(now - new Date(x.pub) < win) || otherGame(x) || !notBlocked(x) || (x.cand && !candOk(x))) continue;
+    by.set(x.id, {x, c:COUNTRIES.find(c => c.lang !== 'en' && langOk(x, c)) || C('en')});
+  }
+  let all = [...by.values()].map(({x, c}) => { const it = enrich(x, c); it._cats = hubCats(it); return it; }).filter(it => it._cats.length);
+  all = all.filter(it => S.type === 'all' || (S.type === 'short' ? it.short : !it.short));
+  // 🗂️ témata sezóny: slova a dvojice slov z názvů (třeba „thunder frogs“), o kterých točí aspoň 2 kanály ve 3+ videích,
+  // a brawleři – samo se to mění s každou sezónou (nic se nepíše ručně)
+  const words = t => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const skip = w => w.length < 4 || STOP.has(w) || GENERIC.has(w) || /^(brawl|stars|brawlstars|shorts?|video)$/.test(w) || HUB_CATS.some(c => c[2].test(w));
+  const tv = new Map(), tch = new Map(), add = (k, it) => { (tv.get(k) || tv.set(k, new Set()).get(k)).add(it.id); (tch.get(k) || tch.set(k, new Set()).get(k)).add(it.chId); };
+  for (const it of all) { const ws = words(it.t);
+    ws.forEach((w, i) => { if (skip(w)) return; add(w, it); if (ws[i + 1] && !skip(ws[i + 1])) add(w + ' ' + ws[i + 1], it); });
+    it.brawlers.forEach(b => add('🦸 ' + b, it)); }
+  let cand = [...tv].filter(([k, s]) => s.size >= 3 && tch.get(k).size >= 2).map(([k, s]) => [k, s.size]).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
+  // dvojice slov má přednost: samotné slovo pryč, když ho skoro celé pokrývá vybraná dvojice
+  cand = cand.filter(([k, q]) => k.includes(' ') || !cand.some(([k2, q2]) => k2.includes(' ') && k2.split(' ').includes(k) && q2 >= q * .8));
+  const topTopics = cand.slice(0, 12);
+  const inTopic = it => !S.hubTopic || (S.hubTopic.startsWith('🦸 ') ? it.brawlers.includes(S.hubTopic.slice(3)) : (' ' + words(it.t).join(' ') + ' ').includes(' ' + S.hubTopic + ' '));
+  const cnt = k => all.filter(it => inTopic(it) && (k === '*' || it._cats.includes(k))).length;
+  let list = all.filter(it => inTopic(it) && (S.hubCat === '*' || it._cats.includes(S.hubCat)));
+  const sorts = {new:(a, b) => new Date(b.pub) - new Date(a.pub), vph:(a, b) => b.vph - a.vph, views:(a, b) => b.views - a.views};
+  list.sort(sorts[S.hubSort] || sorts.new);
+  const h = ls('bt_hub', {}), lastS = h.searchTs ? ago((now - h.searchTs) / 3600e3) : 'zatím nikdy';
+  const chip = (attr, v, cur, label, q) => `<button ${attr}="${esc(v)}" class="hubchip${cur === v ? ' on' : ''}">${label}${q != null ? ` <span class="ch">${q}</span>` : ''}</button>`;
+  const catOf = it => HUB_CATS.filter(c => it._cats.includes(c[0])).map(c => `<span class="tag hubtag">${c[1]}</span>`).join('');
+  $('#main').innerHTML = `<h2 class="kanh">🧪 Bugy, leaky, taktiky & secrety <span class="ch">všechny státy · ${list.length} videí za ${S.hubDays === '1' ? '24 h' : S.hubDays === '3' ? '3 dny' : S.hubDays === '30' ? '30 dní' : 'týden'}</span></h2>
+    <div class="row hubchips">${chip('data-hubcat', '*', S.hubCat, 'Vše', cnt('*'))}${HUB_CATS.map(c => chip('data-hubcat', c[0], S.hubCat, c[1], cnt(c[0]))).join('')}</div>
+    ${topTopics.length ? `<div class="row hubchips hubtopics"><span class="ch">🗂️ Témata sezóny:</span>${chip('data-hubtopic', '', S.hubTopic, 'Všechna')}${topTopics.map(([w, q]) => chip('data-hubtopic', w, S.hubTopic, esc(w), q)).join('')}</div>` : ''}
+    <div class="row ch hubsrc">🔎 Cílené hledání leaků a bugů: ${lastS}${S.key ? ` · <button data-hubsearch ${HUB_BUSY ? 'disabled' : ''} title="2 hledání ze 100 denních">${HUB_BUSY ? '⏳ Hledám…' : '🔎 Hledat teď'}</button>` : ''}</div>
+    ${list.length ? `<div class="grid">${list.slice(0, HUB_LIM).map((it, i) => card(it, i, true).replace('<div class="tags">', `<div class="tags">${catOf(it)}`)).join('')}</div>${list.length > HUB_LIM ? `<div class="row"><button data-hubmore>Ukázat další (${list.length - HUB_LIM})</button></div>` : ''}`
+      : '<div class="empty">Nic – zkus delší dobu, jinou kategorii, nebo 🔎 Hledat teď.</div>'}`;
+  autoTranslate?.();
+  // 2× denně samo cílené hledání (jen s klíčem a když zbývají hledání)
+  // (pokus nejvýš jednou za 30 min – když hledání dojdou nebo chyba, nezkoušet dokola)
+  if (!HUB_BUSY && S.key && searchLeft() && Date.now() - (h.searchTs || 0) > 12 * 3600e3 && Date.now() - HUB_TRIED > 30 * 60e3)
+    hubSearch().then(n => { if (n && S.period === 'hub') renderHub(); });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-hubcat], [data-hubtopic], [data-hubsearch], [data-hubmore]'); if (!b) return;
+  if (b.dataset.hubcat != null) { S.hubCat = b.dataset.hubcat; HUB_LIM = 60; }
+  else if (b.dataset.hubtopic != null) { S.hubTopic = b.dataset.hubtopic; HUB_LIM = 60; }
+  else if (b.hasAttribute('data-hubmore')) HUB_LIM += 60;
+  else if (b.hasAttribute('data-hubsearch')) { hubSearch(true).then(n => { status(`🧪 Nalezeno ${n} nových videí.`); if (S.period === 'hub') renderHub(); }); }
+  renderHub();
+});
 document.addEventListener('click', e => {
   const b = e.target.closest?.('[data-kan], [data-kanmore]'); if (!b) return;
   if (b.hasAttribute('data-kanmore')) { KAN_LIM += 100; renderChannels(); return; }
@@ -7151,7 +7262,9 @@ document.addEventListener('click', e => {
   else if (b.id === 'btnDriveSwitch') driveSwitch();
   else if (b.id === 'btnDriveHint') driveHint();
   else if (b.id === 'btnDriveOff') { dropTok(); REMOTE = null; DRIVE.token = null; DRIVE.state = 'off'; ss('bt_gdrive', false); SYNC.ok = false; pullShared(); rerender(); }
-  else if (b.dataset.country) { S.view = null; S.country = b.dataset.country; ss('bt_country', S.country); show(); }
+  else if (b.dataset.country) { S.view = null; S.country = b.dataset.country; ss('bt_country', S.country);
+    if (S.period === 'hub') { S.period = [...TIME_PERIODS, 'arch', 'kan'].includes(ls('bt_lastp', 'week')) ? ls('bt_lastp', 'week') : 'week'; ss('bt_period', S.period); } // z 🧪 zpátky na stát
+    show(); }
   else if (b.dataset.loadall) loadAll(b.dataset.loadall);
   else if (b.dataset.type) { S.type = b.dataset.type; ss('bt_type', S.type); rerender(); }
   else if (b.dataset.tr !== undefined) toggleTranslate(b);
