@@ -127,6 +127,24 @@ nav button.costly{background:transparent;color:var(--muted);border-color:transpa
 .vyrsec{margin:18px 0 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .vyrhist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,170px));gap:8px;margin-bottom:12px}
 .vyrloading{font-size:12px;color:var(--muted);margin:8px 0 -4px;animation:vyrpulse 1.4s infinite}
+/* 🔎 Kontrola videí (8/12): celý seznam od největší šance chyby, čas timeline, ✔ odškrtnout prošlé */
+.kvwrap{margin:12px 0 4px;border-top:1px solid var(--line);padding-top:10px}
+.kvhead{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px}
+.kvq{font-size:13px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;cursor:help}
+.vh-jaz i.kvc{background:var(--hot);color:#fff}
+.kvvids,.kvkats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.kvvids button.on,.kvkats button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.kvsum{font-size:13px;color:var(--muted);margin:6px 0 8px}
+.kvrow{display:grid;grid-template-columns:54px 122px 118px minmax(0,1fr) 36px;gap:10px;align-items:start;padding:8px 4px;border-top:1px solid var(--line);font-size:13px}
+.kvrow.kvok{opacity:.55}.kvrow.kvdone{opacity:.3}
+.kvs{font-weight:800;font-size:15px;white-space:nowrap}
+.kvtc{font-family:ui-monospace,Consolas,monospace;font-size:13px;padding:3px 6px}
+.kvk{color:var(--muted);font-size:12px}
+.kvb{display:flex;gap:10px;min-width:0}.kvb img{width:90px;max-height:90px;object-fit:contain;border-radius:6px;background:var(--panel2);flex:none}
+.kvb>div{min-width:0;overflow-wrap:anywhere}
+.kvr{color:var(--muted);font-size:12px;margin-top:3px}
+.kvchk{padding:2px 8px}
+@media (max-width:760px){.kvrow{grid-template-columns:48px minmax(0,1fr) 36px}.kvk{display:none}.kvchk{grid-column:3;grid-row:1}.kvb{grid-column:1/-1}}
 .vyropen{grid-column:1/-1;position:relative;transform-origin:top left}
 .vyropen > .vyrcard{margin:0}
 .vyropen .vyrclose{display:none}
@@ -1171,7 +1189,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-08.202';
+const APP_VERSION = '2026-12-08.204';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -7101,7 +7119,10 @@ document.addEventListener('click', e => {
 // tools/vyroba_stav.py). Tady se jen čtou přes Disk – co 5 s, dokud je záložka otevřená. Nic se nikam neposílá.
 const VYR = {d:(() => { try { return JSON.parse(localStorage.getItem('bt_vyrcache')) || {}; } catch { return {}; } })(), mt:{}, at:0, err:'', busy:false, timer:null};
 const VYR_PROG = {dabing:{name:'🎙️ DABING', hint:'Spustíš S:\\DABING\\SPUSTIT.bat'}, edit:{name:'✂️ AUTO EDIT', hint:'Spustíš S:\\EDIT\\Auto Edit.bat'},
-  render:{name:'🎬 RENDER', hint:'Render v DaVinci hlídá SLEDOVÁNÍ ČASU'}};
+  render:{name:'🎬 RENDER', hint:'Render v DaVinci hlídá SLEDOVÁNÍ ČASU'},
+  kontrola:{name:'🔎 KONTROLA VIDEÍ', hint:'Spustíš tools\\kontrola_videa.py "projekt"'}};
+// (8/12) starý tvar vyroba_kontrola.json = rovnou výsledky (bez „stav“) → do VYR.kv, jako karta by vypadal jako chyba
+if (VYR.d.kontrola && !VYR.d.kontrola.stav) delete VYR.d.kontrola;
 // 📲 upozornění na Samkův mobil (ntfy): konec / chyba DABINGU, AUTO EDITU a renderu – kanál vymyslí PC (vyroba_upozorneni.json)
 function vyrNtfy() {
   const k = VYR.d.upozorneni?.kanal; if (!k) return '';
@@ -7131,9 +7152,17 @@ async function vyrPull() {
         if (VYR.mt[f.name] !== f.modifiedTime) try { const u = URL.createObjectURL(await (await dGet(f.id)).blob()); if (VYR.img) URL.revokeObjectURL(VYR.img); VYR.img = u; VYR.mt[f.name] = f.modifiedTime; changed = true; } catch {}
         return;
       }
+      // 🔎 výsledky kontroly videí (velké – náhledy obrázků): mimo VYR.d, do localStorage se neukládají.
+      // Pomlčka v názvu = starý web (\w+) ho nebere jako kartu programu.
+      if (f.name === 'vyroba_kontrola-vysledky.json') {
+        if (VYR.mt[f.name] !== f.modifiedTime) try { VYR.kv = await (await dGet(f.id)).json(); VYR.mt[f.name] = f.modifiedTime; changed = true; } catch {}
+        return;
+      }
       const m = f.name.match(/^vyroba_(\w+)\.json$/); if (m) (VYR.id ||= {})[m[1]] = f.id;
       if (!m || VYR.mt[f.name] === f.modifiedTime) return;
-      try { VYR.d[m[1]] = await (await dGet(f.id)).json(); VYR.mt[f.name] = f.modifiedTime; changed = true; } catch {}
+      try { const j = await (await dGet(f.id)).json(); VYR.mt[f.name] = f.modifiedTime; changed = true;
+        if (m[1] === 'kontrola' && !j.stav) { if (!VYR.kv?.videa?.length) VYR.kv = j; } // starý tvar (jen výsledky)
+        else VYR.d[m[1]] = j; } catch {}
     };
     const all = Object.values(newest), tl = all.filter(f => /_tl\.json$/.test(f.name));
     await Promise.all(all.filter(f => !tl.includes(f)).map(stahni));
@@ -7141,6 +7170,7 @@ async function vyrPull() {
     await Promise.all(tl.map(stahni));
     VYR.at = Date.now(); VYR.err = ''; VYR.fresh = true;
     // zapamatovat (bez velkých timeline) → příští otevření ukáže stav hned, ne až po stažení z Disku
+    // (8/12 výsledky kontroly videí mají náhledy obrázků – do localStorage se nevejdou, jsou ve VYR.kv a čtou se z Disku)
     try { localStorage.setItem('bt_vyrcache', JSON.stringify(Object.fromEntries(Object.entries(VYR.d).filter(([k]) => !k.endsWith('_tl'))))); } catch {}
     // překreslit jen při změně (timeline má tisíce klipů), jinak jednou za minutu kvůli „aktualizováno před…“
     if (changed || Date.now() - (VYR.drawn || 0) > 60e3) { if (S.period === 'vyr' && !S.view) renderVyroba(); renderHeader(); }
@@ -7280,7 +7310,8 @@ function vyrRow(key) {
   if (!d) return `<div class="vyrtile empty">${img}<b>${jm.join(' ')}</b><span class="ch">zatím nic</span>${nah}</div>`;
   const st = vyrAlive(d) ? '●' : d.stav === 'hotovo' ? '✔' : d.stav === 'chyba' ? '✖' : '⚠';
   const trvalo = d.konec && d.start ? vyrCas((d.konec - d.start) / 1000) + ' · ' : '';
-  const jaz = key === 'dabing' && d.jazyky?.length ? `<span class="vh-jaz">${d.jazyky.map(j => { const y = ytJaz(d.nazev, j.k); return `<i class="${y.cls}"${y.attr}>${esc(j.k)}</i>`; }).join('')}</span>` : '';
+  const jaz = key === 'dabing' && d.jazyky?.length ? `<span class="vh-jaz">${d.jazyky.map(j => { const y = ytJaz(d.nazev, j.k); return `<i class="${y.cls}"${y.attr}>${esc(j.k)}</i>`; }).join('')}</span>`
+    : key === 'kontrola' && d.pocty ? `<span class="vh-jaz"><i class="kvc">${d.pocty.CHYBA || 0} chyb</i><i>${d.pocty.ZKONTROLUJ || 0} zkontr.</i></span>` : '';
   return `<div class="vyrtile ${d.stav}" title="${esc(d.zprava || '')}">${img}<button class="vt-open" data-vyrshow="${key}" title="Rozbalit">⤢</button>
     <b><span class="vt-st">${st}</span> ${jm.join(' ')}</b><span class="vt-t">${esc(d.nazev || '')}</span>
     <span class="ch">${trvalo}${ago((Date.now() - (d.konec || d.t)) / 3600e3)}</span>${jaz}${nah}</div>`;
@@ -7337,7 +7368,9 @@ function vyrCard(key, full) {
   const log = (d.radky || []).slice().reverse().map(r => `<div><span class="ch">${hhmm(r[0])}</span> ${esc(r[1])}</div>`).join('');
   const tl = key === 'edit' && VYR.d.edit_tl?.start === d.start ? vyrTimeline(VYR.d.edit_tl) : '';
   const close = alive ? '' : `<button class="vyrclose" data-vyrhide="${key}" title="Skrýt hotový běh (sbalí se na jeden řádek)">✖</button>`;
-  return `<div class="vyrcard ${alive ? 'live' : ''}${tl ? ' wide' : ''}">${close}${head}${nahled}${tl}${vyrGraph(d.historie, d.start)}${body}${log ? `<details class="vyrlog"><summary class="ch">📜 Výpis (posledních ${d.radky.length} řádků)</summary><div>${log}</div></details>` : ''}</div>`;
+  // 🔎 kontrola videí: místo grafu průběhu SEZNAM nálezů (během kontroly se plní živě, pak tu zůstane)
+  const kv = key === 'kontrola' ? vyrKontrola(d) : '';
+  return `<div class="vyrcard ${alive ? 'live' : ''}${tl || kv ? ' wide' : ''}">${close}${head}${nahled}${tl}${kv ? '' : vyrGraph(d.historie, d.start)}${body}${kv}${log ? `<details class="vyrlog"><summary class="ch">📜 Výpis (posledních ${d.radky.length} řádků)</summary><div>${log}</div></details>` : ''}</div>`;
 }
 const vyrCas = s => { s = Math.max(0, Math.round(s)); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 // ⏱️ tikající čas: hodnota „b“ sekund platila v čase t0, web k ní sám přičítá vteřinu po vteřině – ale nejvýš do „max“
@@ -7526,16 +7559,52 @@ function vyrNahled() {
     ? `${btn(n.pc, '💻 Na tomhle PC', true)}${(n.lan || []).slice(0, 1).map(u => btn(u, '📱 Na mobilu (Wi-Fi)')).join('')}${(n.tailscale || []).slice(0, 1).map(u => btn(u, '🌍 Kdekoli')).join('')}`
     : '<span class="ch">spusť na PC <b>NÁHLED.bat</b></span>'}</div>`;
 }
+// 🔎 KONTROLA VIDEÍ (8/12 Samko: „dole budou s nejmenším procentem šancí, že to je špatně. Ke každýmu se ukáže, v jakým
+// čase timeline je chyba … do výroby celý seznam z každé kategorie“). PC (S:\EDIT\tools\kontrola_videa.py) zapíše
+// vyroba_kontrola.json na Disk (posledních 5 videí); tady jen čtení. Klik na čas = zkopírovat timecode (do DaVinci),
+// ○/✔ = prošel jsem (pamatuje si to tohle zařízení, bt_kvok).
+const KV_URO = {CHYBA:'var(--hot)', ZKONTROLUJ:'#f5a524', 'MOŽNÁ':'#c9a227', OK:'var(--ok)', INFO:'var(--muted)'};
+const kvDone = () => { try { return JSON.parse(localStorage.getItem('bt_kvok') || '{}'); } catch { return {}; } };
+const kvKey = (v, n) => [v.nazev, n.tc || n.cas, n.druh, n.ukazano].join('|');
+// (8/12 večer) Je to KARTA programu ve Výrobě (vedle AUTO EDITU / DABINGU): během kontroly kroky + nálezy přibývají
+// živě, hotová zůstává nahoře 7 dní / do ✖. Výsledky = VYR.kv (vyroba_kontrola-vysledky.json).
+const kvVideo = (K, d) => { const ui = VYR.ui.kv ||= {vid:null, kat:''};
+  const i = ui.vid != null ? ui.vid : Math.max(0, K.videa.findIndex(x => x.nazev === d?.nazev));
+  return K.videa[Math.min(i, K.videa.length - 1)]; };
+function vyrKontrola(d) {
+  const K = VYR.kv; if (!K?.videa?.length) return d && vyrAlive(d) ? '<div class="kvsum">Nálezy se ukážou, jak budou přibývat…</div>' : '';
+  const ui = VYR.ui.kv ||= {vid:null, kat:''};
+  const v = kvVideo(K, d), done = kvDone();
+  const kats = {}; for (const n of v.nalezy) kats[n.kat] = (kats[n.kat] || 0) + 1;
+  if (ui.kat && !kats[ui.kat]) ui.kat = '';
+  const list = VYR.ui.kvlist = v.nalezy.filter(n => !ui.kat || n.kat === ui.kat);
+  const p = v.pocty || {}, hotovo = v.nalezy.filter(n => done[kvKey(v, n)]).length;
+  const otaz = 'Seznam všeho, co může být ve videu špatně – seřazený od největší šance, že je to chyba. Úplně dole jsou věci, které nejspíš sedí (hovorové tvary, OK). Klikni na čas = zkopíruje se timecode, vlož ho v DaVinci. ○ = označ, co už jsi prošel.';
+  const row = (n, i) => { const ok = done[kvKey(v, n)];
+    return `<div class="kvrow${n.uroven === 'OK' ? ' kvok' : ''}${ok ? ' kvdone' : ''}">
+      <span class="kvs" style="color:${KV_URO[n.uroven] || 'var(--muted)'}" title="${esc(n.uroven)}">${n.sance != null ? n.sance + ' %' : 'ℹ️'}</span>
+      <button type="button" class="kvtc" data-kvtc="${esc(n.tc || n.cas)}" title="Zkopírovat čas timeline (${esc(n.cas)} od začátku)">${esc(n.tc || n.cas)}</button>
+      <span class="kvk">${esc(n.kat)}</span>
+      <div class="kvb">${n.nahled ? `<img src="${n.nahled}" alt="" loading="lazy">` : ''}<div><b>${esc(n.ukazano)}</b><div>${esc(n.popis)}</div>${n.rec ? `<div class="kvr">🗣️ ${esc(n.rec)}</div>` : ''}</div></div>
+      <button type="button" class="kvchk" data-kvok="${i}" title="Prošel jsem">${ok ? '✔' : '○'}</button></div>`; };
+  return `<div class="kvwrap"><div class="kvhead">Nálezy <span class="kvq" title="${esc(otaz)}">?</span>${v.bezi ? ' <span class="tag hot vyrpulse">přibývají</span>' : ''}</div>
+    ${K.videa.length > 1 ? `<div class="kvvids">${K.videa.map((x, i) => `<button type="button" data-kvvid="${i}" class="${x === v ? 'on' : ''}">${esc(x.nazev)} <b style="color:var(--hot)">${x.pocty?.CHYBA || 0}</b></button>`).join('')}</div>` : ''}
+    <div class="kvsum"><b style="color:var(--hot)">CHYBA ${p.CHYBA || 0}</b> · <b style="color:#f5a524">ZKONTROLUJ ${p.ZKONTROLUJ || 0}</b> · MOŽNÁ ${p['MOŽNÁ'] || 0} · OK ${p.OK || 0} · <b class="kvhot">prošel jsi ${hotovo}/${v.nalezy.length}</b> · ${esc(v.nazev)} · ${new Date(v.at).toLocaleString('cs', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'})}${v.cena_kc != null ? ` · ${String(v.cena_kc).replace('.', ',')} Kč` : ''}</div>
+    <div class="kvkats"><button type="button" data-kvkat="" class="${ui.kat ? '' : 'on'}">Vše ${v.nalezy.length}</button>${Object.entries(kats).map(([k, c]) => `<button type="button" data-kvkat="${esc(k)}" class="${ui.kat === k ? 'on' : ''}">${esc(k)} ${c}</button>`).join('')}</div>
+    <div class="kvlist">${list.map(row).join('') || '<div class="ch">Nic.</div>'}</div></div>`;
+}
 function renderVyroba() {
   if (!isOwner()) { $('#main').innerHTML = '<div class="empty">Výroba je jen pro Samka.</div>'; return; }
   const open = [...document.querySelectorAll('#main .vyrlog')].map(x => x.open);
   const noDrive = REMOTE !== DRIVE_BACKEND;
   // běžící program první; DABING, když neběží, jen tenký řádek (nezabírá místo při editu)
-  const keys = ['edit', 'render', 'dabing', ...Object.keys(VYR.d).filter(k => !VYR_PROG[k] && !k.endsWith('_tl') && !['nahled', 'statistiky', 'live', 'dabyt', 'dabyt_rucne', 'dabyt_video', 'upozorneni', 'posledni'].includes(k))];
+  const keys = ['edit', 'render', 'dabing', 'kontrola', ...Object.keys(VYR.d).filter(k => !VYR_PROG[k] && !k.endsWith('_tl') && !['nahled', 'statistiky', 'live', 'dabyt', 'dabyt_rucne', 'dabyt_video', 'upozorneni', 'posledni', 'kontrola'].includes(k))];
   // 🔝 nahoře JEN to, co právě běží (víc věcí naráz = vedle sebe) + čerstvá chyba (do ✖ / 8 h); všechno ostatní dole
   // jako malé řádky „Předchozí“ (ťuk = rozbalit celou kartu)
   const hidden = (() => { try { return JSON.parse(localStorage.getItem('vyr_skryte') || '{}'); } catch { return {}; } })();
-  const nahore = k => { const d = VYR.d[k]; return d && (vyrAlive(d) || (d.stav === 'chyba' && hidden[k] !== d.start && Date.now() - (d.konec || d.t) < 8 * 3600e3)); };
+  // 🔎 hotová kontrola videí zůstává nahoře celá (se seznamem nálezů) 7 dní nebo do ✖ – „co tam uvidím dlouho“
+  const nahore = k => { const d = VYR.d[k]; return d && (vyrAlive(d) || (d.stav === 'chyba' && hidden[k] !== d.start && Date.now() - (d.konec || d.t) < 8 * 3600e3)
+    || (k === 'kontrola' && d.stav === 'hotovo' && hidden[k] !== d.start && Date.now() - (d.konec || d.t) < 7 * 86400e3)); };
   const top = keys.filter(nahore);
   // předchozí v pevném pořadí; rozbalený se zvětší NA SVÉM MÍSTĚ (přes celou šířku), nic se nepřehazuje
   const rest = keys.filter(k => !top.includes(k) && (VYR.d[k] || VYR_PROG[k]));
@@ -7702,6 +7771,19 @@ document.addEventListener('click', e => {
     const k = b.dataset.vyrcollapse, el = b.closest('.vyropen');
     (VYR.ui.show ||= {})[k] = false;
     if (el) { el.classList.add('shrink'); setTimeout(() => { VYR.ui.anim = '-' + k; renderVyroba(); }, 230); } else renderVyroba();
+    return;
+  }
+  // 🔎 kontrola videí: video, kategorie, zkopírovat čas timeline, ○/✔ prošel jsem
+  if (b.dataset.kvvid !== undefined) { (VYR.ui.kv ||= {}).vid = +b.dataset.kvvid; VYR.ui.kv.kat = ''; renderVyroba(); return; }
+  if (b.dataset.kvkat !== undefined) { (VYR.ui.kv ||= {}).kat = b.dataset.kvkat; renderVyroba(); return; }
+  if (b.dataset.kvtc) { const t = b.dataset.kvtc, old = b.textContent; navigator.clipboard?.writeText(t).then(() => { b.textContent = '✔ zkopírováno'; setTimeout(() => { b.textContent = old; }, 1200); }, () => status('Zkopíruj čas ručně: ' + t, true)); return; }
+  if (b.dataset.kvok !== undefined) {
+    const K = VYR.kv, v = K?.videa?.length ? kvVideo(K, VYR.d.kontrola) : null, n = VYR.ui.kvlist?.[+b.dataset.kvok]; if (!v || !n) return;
+    const d = kvDone(), k = kvKey(v, n); if (d[k]) delete d[k]; else d[k] = Date.now();
+    try { localStorage.setItem('bt_kvok', JSON.stringify(d)); } catch {}
+    const r = b.closest('.kvrow'); r?.classList.toggle('kvdone', !!d[k]); b.textContent = d[k] ? '✔' : '○';
+    const sum = b.closest('.kvwrap')?.querySelector('.kvsum b.kvhot');
+    if (sum) sum.textContent = `prošel jsi ${v.nalezy.filter(x => d[kvKey(v, x)]).length}/${v.nalezy.length}`;
     return;
   }
   if (b.dataset.vyrfocus !== undefined) { VYR.ui.focus = VYR.ui.focus === b.dataset.vyrfocus ? null : b.dataset.vyrfocus || null; renderVyroba(); return; }
