@@ -224,6 +224,8 @@ nav button.costly{background:transparent;color:var(--muted);border-color:transpa
 .ntfybox ol{margin:6px 0;padding-left:20px}.ntfybox .row{gap:8px;flex-wrap:wrap;align-items:center}
 .ntfytopic{font-size:13px;padding:4px 8px;border-radius:6px;background:rgba(127,127,127,.18);user-select:all;word-break:break-all}
 .bgwarm{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;font-size:11px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;opacity:.85;pointer-events:none}
+.bgwarm.bgsync{left:auto;right:max(10px,env(safe-area-inset-right,0px))}
+.bgwarm{max-width:calc(50vw - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .robotstoji{background:var(--hot);color:#fff!important;font-weight:700;padding:5px 10px;border-radius:8px;text-decoration:none;animation:pingpulse 1.6s ease-in-out infinite}
 .pingbtn{animation:pingpulse 1.6s ease-in-out infinite}
 @keyframes pingpulse{50%{box-shadow:0 0 0 5px rgba(255,200,0,.35)}}
@@ -630,7 +632,7 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 /* 📺 (1/12) žebříček YouTube kanálů státu */
 .kanh{font-size:18px;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .kanlist{display:flex;flex-direction:column;gap:6px}
-.kanrow{display:grid;grid-template-columns:34px 52px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:7px 12px 7px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);width:100%}
+.kanrow{display:grid;grid-template-columns:34px 52px minmax(0,1fr) auto auto;gap:10px;align-items:center;text-align:left;padding:7px 12px 7px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);width:100%}
 .kanrow:hover{border-color:var(--accent)}
 .kanrow .kr{font-size:16px;color:var(--muted);text-align:right}
 /* 🖼️ logo kanálu (kulaté), než se načte = první písmeno */
@@ -646,7 +648,8 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .kval{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
 .kval b{font-size:19px;color:var(--accent)}
 @media (max-width:600px){
-  .kanrow{grid-template-columns:20px 40px minmax(0,1fr) auto;gap:7px;padding:6px 8px 6px 4px}
+  .kanrow{grid-template-columns:20px 40px minmax(0,1fr) auto auto;gap:7px;padding:6px 8px 6px 4px}
+  .kanrow .kancmp{width:30px;height:30px;font-size:13px}
   .kav{width:40px;height:40px}
   .kav i{font-size:16px}
   .kanrow .kr{font-size:12px}
@@ -721,7 +724,80 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 #chtip .ttup{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chctl{gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .chlist{display:flex;flex-direction:column;gap:6px}
-.chrow{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.chrow{position:relative;display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+/* ⚖️ (8/12) porovnání dole: tlačítko u videa / kanálu, lišta s vybranými, graf přes sebe + tabulka */
+.thumb .cmpsel{position:absolute;left:6px;bottom:6px;width:32px;height:32px;border-radius:50%;border:0;padding:0;font-size:16px;line-height:32px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.thumb .cmpsel:hover{background:rgba(0,0,0,.85)}
+.cmpsel.on{background:var(--cc)!important;border-color:var(--cc)!important;color:#111!important;font-weight:900}
+.thumb .cmpsel.on{font-size:19px}
+.card.cmpon{border-color:var(--cc);box-shadow:0 0 0 2px var(--cc)}
+.cmpselr{position:absolute;left:10px;top:10px;z-index:2;width:28px;height:28px;border-radius:50%;padding:0;font-size:14px;background:rgba(0,0,0,.65);border:0;color:#fff}
+.cmpselh{border-radius:999px;padding:2px 10px;font-size:12px;margin-left:4px;vertical-align:middle}
+.kancmp{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);font-size:15px;flex:none;cursor:pointer;color:var(--text)}
+.kancmp:hover{border-color:var(--accent)}
+.kancmp.wide{width:auto;height:auto;border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700}
+.chcmprow{margin-top:6px}
+#cmpdock{position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--panel);border-top:2px solid var(--accent);box-shadow:0 -10px 30px rgba(0,0,0,.45);color:var(--text);
+  padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.cdbar{display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto}
+.cdtitle{white-space:nowrap;font-size:13.5px}
+.cdtabs button{font-size:12.5px;padding:5px 10px;white-space:nowrap}
+.cdchips{display:flex;gap:6px;align-items:center;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;padding:3px 2px}
+.cdchip{position:relative;flex:none;display:flex;align-items:center;border:2px solid var(--cc);border-radius:9px;background:color-mix(in srgb,var(--cc) 14%,transparent)}
+.cdchip>button:first-child{padding:0;border:0;background:none;position:relative;line-height:0;border-radius:7px 0 0 7px;overflow:hidden}
+.cdchip img{width:64px;aspect-ratio:16/9;object-fit:cover;display:block}
+.cdchip b{position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:var(--cc);color:#111;font-size:13px;line-height:18px;text-align:center}
+.cdchipc>button:first-child{display:flex;align-items:center;gap:6px;padding:3px 2px 3px 3px;line-height:1.2;overflow:visible}
+.cdchipc .cdav{width:30px;height:30px}
+.cdchipc .cdav img{width:100%;height:100%;aspect-ratio:auto}
+.cdchipc .cdav i{font-size:14px}
+.cdchipc b{left:-6px;top:-6px}
+.cdn{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:700}
+.cddel{width:24px;height:34px;padding:0;border:0;border-radius:0 7px 7px 0;background:none;font-size:11px;color:var(--muted)}
+.cddel:hover{color:var(--hot)}
+.cdhint{white-space:nowrap;padding-left:4px}
+.cdopen{white-space:nowrap;font-weight:800;background:var(--accent);color:#111;border-color:var(--accent);border-radius:999px;padding:6px 14px}
+#cmpdock.open .cdopen{background:var(--panel2);color:var(--text);border-color:var(--line)}
+.cdx{width:32px;height:32px;padding:0;border-radius:50%;flex:none}
+.cdbody{max-width:1100px;margin:8px auto 0;max-height:min(58vh,640px);overflow:auto;overscroll-behavior:contain}
+.cdctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.cdctl .seg button{font-size:12px;padding:4px 9px}
+.cdsvg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.cdnote{margin:2px 0 6px}
+.cdtabw{overflow-x:auto;margin-top:8px}
+.cdtab{width:100%;border-collapse:collapse;font-size:12.5px}
+.cdtab th,.cdtab td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle}
+.cdtab th{color:var(--muted);font-weight:600}
+.cdtab th.cdvh,.cdtab td:first-child{text-align:left}
+.cdtab td.best{color:var(--ok);font-weight:800}
+.cdvid{display:flex;gap:8px;align-items:center;min-width:220px;max-width:380px;white-space:normal}
+.cdvid>button{padding:0;border:0;background:none;line-height:0;flex:none}
+.cdvid img{width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;border:2px solid var(--cc)}
+.cdvid>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cdvid .cdt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700;color:var(--text)}
+.cdvid .ch{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
+.cdvid .flag{width:16px;height:11px;flex:none}
+.cdch .cdav{width:40px;height:40px;border:2px solid var(--cc)}
+.cdch .cdav img{border:0;width:100%;height:100%}
+.cdbest{padding:0;border:0;background:none;line-height:0;margin-left:6px;vertical-align:middle}
+.cdbest img{width:48px;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+#chtip .ttr img.ttav{width:28px;height:28px;aspect-ratio:1;border-radius:50%;grid-row:span 2}
+body.hasdock{padding-bottom:var(--dockh,64px)}
+body.hasdock .histov{padding-bottom:calc(var(--dockh,64px) + 16px)}
+body.hasdock .histbox{max-height:calc(100vh - var(--dockh,64px) - 32px)}
+body.hasdock .bgwarm,body.hasdock .calwarn{bottom:calc(var(--dockh,64px) + 10px)}
+@media (max-width:600px){
+  .cdbar{gap:6px;flex-wrap:wrap}
+  .cdchips{order:3;flex-basis:100%}
+  .cdtitle{font-size:12.5px}
+  .cdtabs button{font-size:12px;padding:4px 8px}
+  .cdopen{margin-left:auto;padding:5px 12px;font-size:13px}
+  .cdbody{max-height:60vh}
+  .cdchip img{width:52px}
+  .thumb .cmpsel{width:40px;height:40px;line-height:40px;font-size:19px;left:4px;bottom:4px}
+  .cdvid{min-width:180px}
+  .cdvid img{width:60px}
+}
 .chrow.nob{opacity:.6}
 .chth{position:relative;flex:none;width:136px;padding:0;border:0;background:none;border-radius:6px;overflow:hidden;line-height:0}
 .chth img{width:100%;aspect-ratio:16/9;object-fit:cover}
@@ -772,6 +848,9 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .fresh{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .fresh.old{color:#f4a261;font-weight:700}
 .loadnote{margin:8px 16px 0;padding:8px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--accent);font-weight:700;font-size:13px;animation:lnpuls 1.4s ease-in-out infinite}
+/* ⚡ seznam už je vidět → jen malý štítek dole (nic neposune stránku) */
+.loadnote.quiet{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:61;margin:0;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;max-width:calc(50vw - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:none;box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+body.hasdock .loadnote.quiet{bottom:calc(var(--dockh) + 10px)}
 @keyframes lnpuls{50%{border-color:var(--line)}}
 .dropup.err{border-color:var(--hot)}
 .upbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
@@ -1092,7 +1171,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-03.200';
+const APP_VERSION = '2026-12-08.202';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -1236,7 +1315,8 @@ async function syncPush(pulled) {
       // přišlo něco viditelného → překreslit v klidu (dřív se to ukázalo až po přepnutí kategorie)
       if ([...(SYNC.changedKeys || [])].some(k => !QUIET_KEYS.test(k))) { SYNC.changedKeys = new Set(); calmRerender(); }
     }
-    const keys = Object.keys(SYNC.dirty); if (!keys.length) return;
+    // (klíče, jejichž soubor na Disku změnilo druhé zařízení a ještě se to nesloučilo – stahování na pozadí – počkají na další kolo)
+    const keys = Object.keys(SYNC.dirty).filter(k => !SYNC.pend?.has(k)); if (!keys.length) return;
     const body = {};
     for (const k of keys) { const raw = kvRaw(k); if (raw !== null) body[k] = {v:JSON.parse(raw), t:syncMeta()[k] || Date.now()}; }
     try {
@@ -1517,43 +1597,59 @@ const DRIVE_BACKEND = {
   // 📱 Dřív se při KAŽDÉM otevření stránky stáhlo všech ~130 souborů (desítky MB) – na mobilu to trvalo věčnost
   // a ☁️ se nepřipojil. Teď si prohlížeč pamatuje (bt_dmeta), kterou verzi kterého souboru už zpracoval,
   // a stahuje jen soubory změněné od minula. Každý klíč se pořád skládá ze VŠECH souborů (ty, grafik, robot).
-  async getAll() {
-    const files = (await dList(`'${DRIVE.folder}' in parents and name contains 's_' and trashed=false`)).filter(f => f.name.startsWith('s_') && f.name.endsWith('.json'));
+  // ⚡ (8/12) LÍNĚ: dřív se tu nejdřív stáhly VŠECHNY změněné soubory (po pár hodinách ~120 MB bodů grafů a archivů)
+  // a teprve pak se cokoli sloučilo a ukázalo → mobil čekal 30 s i na Česko. Teď se jen vypíše seznam souborů (1 dotaz)
+  // a každý klíč se stáhne, až na něj při slučování přijde řada (get) – v pořadí podle toho, co je vidět (syncPri),
+  // a dopředu jen pár souborů (paměť mobilu). only = jen tyhle klíče (rychlé stažení otevřeného státu).
+  async getAll(only) {
+    const q = only ? `(${only.map(k => `name contains 's_${dEsc(k)}'`).join(' or ')})` : `name contains 's_'`;
+    const files = (await dList(`'${DRIVE.folder}' in parents and ${q} and trashed=false`)).filter(f => f.name.startsWith('s_') && f.name.endsWith('.json'));
     let meta = DRIVE.meta;
     if (!meta) { try { meta = JSON.parse(localStorage.getItem('bt_dmeta')) || {}; } catch { meta = {}; } if (meta._f !== DRIVE.folder) meta = {_f:DRIVE.folder}; DRIVE.meta = meta; }
-    const ids = new Set(files.map(f => f.id));
-    for (const id of Object.keys(meta)) if (id !== '_f' && !ids.has(id)) delete meta[id];
-    const todo = files.filter(f => meta[f.id]?.mt !== f.modifiedTime), docs = {}, total = todo.length;
-    let authErr = null, done = 0;
-    // po 6 najednou; u většího stahování ukazovat průběh
-    await Promise.all(Array.from({length:6}, async () => {
-      for (let f; (f = todo.shift()) && !authErr;) {
-        try { const d = await (await dGet(f.id)).json(); docs[f.id] = d; meta[f.id] = {mt:f.modifiedTime, name:f.name, k:d.k, t:d.t}; }
-        catch (e) { if (e.message === 'auth') authErr = e; }
-        if (total > 8) status(`☁️ Stahuji data z Disku… ${++done}/${total}`);
-      }
-    }));
-    if (authErr) throw authErr;
-    try { localStorage.setItem('bt_dmeta', JSON.stringify(meta)); } catch {}
-    if (total > 8) status('');
-    const out = {}, suffix = `__${fileEmail()}.json`, byKey = {};
-    DRIVE.mine = {};
-    for (const [id, m] of Object.entries(meta)) {
-      if (id === '_f' || !m.k) continue;
-      (byKey[m.k] ||= []).push(id);
-      if (m.name.endsWith(suffix)) DRIVE.mine[m.k] = id;
+    // úklid zapomenutých souborů jen u úplného seznamu
+    if (!only) { const ids = new Set(files.map(f => f.id)); for (const id of Object.keys(meta)) if (id !== '_f' && !ids.has(id)) delete meta[id]; }
+    const suffix = `__${fileEmail()}.json`, byKey = {};
+    if (!only) DRIVE.mine = {};
+    for (const f of files) {
+      const k = meta[f.id]?.k || f.name.slice(2, f.name.lastIndexOf('__')); // s_<klíč>__<e-mail / robot>.json
+      if (only && !only.includes(k)) continue;
+      (byKey[k] ||= []).push(f);
+      if (f.name.endsWith(suffix)) DRIVE.mine[k] = f.id;
     }
+    let authErr = null;
+    const jobs = new Map(); // rozběhnutá stahování (id souboru → slib dokumentu)
+    const fetchDoc = f => { if (!jobs.has(f.id)) jobs.set(f.id, dGet(f.id).then(r => r.json()).catch(e => { if (e.message === 'auth') authErr = e; return null; })); return jobs.get(f.id); };
     // sloučit od nejstaršího k nejnovějšímu (u sporných hodnot vyhraje novější soubor)
     const merge = (k, list) => { let v = null; for (const d of list.sort((a, b) => a.t - b.t)) v = v == null ? d.v : mergeKey(k, d.v, v); return v; };
+    const out = {};
     for (const [k, list] of Object.entries(byKey)) {
-      const changed = list.filter(id => docs[id]).map(id => docs[id]);
-      out[k] = {t:Math.max(...list.map(id => meta[id].t || 0)),
-        v:changed.length ? merge(k, changed) : null, // jen změněné – zbytek už prohlížeč má sloučený
-        // když prohlížeč data nemá (nebo je potřeba celé), stáhnout všechny soubory klíče
-        load:async () => merge(k, (await Promise.all(list.map(id => docs[id] || dGet(id).then(r => r.json()).catch(() => null)))).filter(Boolean))};
+      const todo = list.filter(f => meta[f.id]?.mt !== f.modifiedTime), tOf = () => Math.max(0, ...list.map(f => meta[f.id]?.t || 0));
+      out[k] = {t:tOf(), v:null, todo:todo.length,
+        mineChanged:todo.some(f => f.id === DRIVE.mine[k]), // změnil se NÁŠ soubor (druhé zařízení stejného účtu) → nepřepsat ho dřív, než se sloučí
+        prefetch() { todo.forEach(fetchDoc); },
+        // stáhnout změněné soubory klíče (all = i nezměněné – prohlížeč data nemá) → v sloučené z nich, t = čas nejnovějšího
+        async get(all) {
+          const use = all ? list : todo;
+          const docs = await Promise.all(use.map(f => fetchDoc(f)));
+          use.forEach(f => jobs.delete(f.id));
+          if (authErr) throw authErr;
+          const ok = [];
+          use.forEach((f, i) => { const d = docs[i]; if (!d) return; meta[f.id] = {mt:f.modifiedTime, name:f.name, k:d.k, t:d.t}; if (d.k === k) ok.push(d); });
+          DRIVE_BACKEND.saveMeta();
+          this.t = tOf(); this.v = ok.length ? merge(k, ok) : null;
+          return this.v;
+        },
+        // když se nezměnil žádný soubor, ale sloučené to u nás ještě není → stáhnout všechny soubory klíče
+        load:async () => merge(k, (await Promise.all(list.map(f => dGet(f.id).then(r => r.json()).catch(() => null)))).filter(d => d && d.k === k))};
     }
     this.ready = true;
     return out;
+  },
+  // zapamatovat zpracované verze souborů (bt_dmeta) – nejvýš jednou za 2 s (je to ~400 záznamů)
+  saveMeta(now) {
+    clearTimeout(this.metaT);
+    const go = () => { this.metaAt = Date.now(); try { localStorage.setItem('bt_dmeta', JSON.stringify(DRIVE.meta)); } catch {} };
+    if (now || Date.now() - (this.metaAt || 0) > 2000) go(); else this.metaT = setTimeout(go, 2000);
   },
   async put(body) {
     const failed = [];
@@ -1701,57 +1797,152 @@ async function syncBreath() {
 }
 async function syncPull(noPush) {
   if (SYNC.inPull) return SYNC.inPull;
-  SYNC.inPull = syncPullInner(noPush).finally(() => { SYNC.inPull = null; });
+  SYNC.inPull = syncPullInner(noPush, 'front').finally(() => { SYNC.inPull = null; });
   return SYNC.inPull;
 }
-async function syncPullInner(noPush) {
+// ⚡ (8/12) POŘADÍ stahování z Disku podle toho, co je vidět: smazané → kalendář → otevřený stát a období → moje uložené,
+// zvoneček, značky a počítadla (vše malé). To je „přední“ část (do FRONT_PRI) – na ni se čeká a hned se překreslí.
+// Zbytek jde potom NA POZADÍ (syncRest), nic na něj nečeká: další období otevřeného státu → jeho archiv → ostatní státy
+// podle pořadí tlačítek → překlady, kanály… → archivy → body grafů (16 × 3 MB, robot je přepisuje každých 6 h) úplně nakonec.
+const FRONT_PRI = 3;
+let PRI_ORD = null, PRI_AT = 0;
+function syncPri(k) {
+  if (k === 'bt_tomb') return 0;
+  if (/^bt_cal/.test(k)) return 1;
+  if ((TIME_PERIODS.includes(S.period) && k === ckey(S.country, S.period)) || (S.period === 'arch' && k === akey(S.country))) return 2;
+  if (S.period === 'kan' && k.startsWith(`bt_c_${S.country}_`)) return 2.5; // 📺 kanály státu se počítají ze všech jeho období
+  if (/^bt_(drop|star|mixsaved|folds|block|new|busy|qs|disc|autoAt|trash|qtr)/.test(k) || k === `bt_ch_${S.country}`) return 3;
+  if (k.startsWith(`bt_c_${S.country}_`)) return 4;
+  if (k === akey(S.country)) return 5;
+  if (/^bt_c_/.test(k)) {
+    if (!PRI_ORD || Date.now() - PRI_AT > 2000) { PRI_ORD = countryOrder().map(c => c.id); PRI_AT = Date.now(); }
+    return 6 + Math.max(0, PRI_ORD.indexOf(k.split('_')[2])) / 100;
+  }
+  if (/^bt_arch_/.test(k)) return 9;
+  if (/^bt_h_/.test(k)) return 10;
+  return 8; // překlady, AI, kanály, protokol, můj kanál…
+}
+// 🌙 stažení zbytku z Disku na pozadí (po jednom klíči, s chvilkou pro prohlížeč) – když běží, další kolo počká
+function syncRest(wait = 400) {
+  if (REMOTE !== DRIVE_BACKEND) return;
+  if (SYNC.inRest) { SYNC.restAgain = true; return; }
+  SYNC.inRest = (async () => {
+    try {
+      do {
+        SYNC.restAgain = false;
+        await new Promise(r => setTimeout(r, wait));
+        while (document.hidden) await new Promise(r => setTimeout(r, 1000)); // schovaná stránka nic nestahuje
+        if (REMOTE !== DRIVE_BACKEND) break;
+        const keys = new Set();
+        await syncPullInner(true, 'rest', keys);
+        if (keys.size) {
+          reloadMemory();
+          if ([...keys].some(k => !QUIET_KEYS.test(k))) { renderHeader(); calmRerender(); }
+        }
+        syncPush(true); // body grafů apod. čekající na sloučení teď smí na Disk
+      } while (SYNC.restAgain);
+    } catch (e) { console.warn('☁️ stahování na pozadí', e); }
+    finally { SYNC.inRest = null; syncNote(''); }
+  })();
+}
+// ⚡ jen konkrétní klíče (třeba otevřený stát): malý dotaz a pár souborů místo celého Disku
+async function pullKeys(keys) {
+  if (REMOTE !== DRIVE_BACKEND) return pullShared();
+  const ch = new Set();
+  await syncPullInner(true, keys, ch);
+  if (ch.size) reloadMemory();
+  return ch.size > 0;
+}
+// nenápadná poznámka vpravo dole (stahování na pozadí)
+function syncNote(t) {
+  let el = document.querySelector('#bgSync');
+  if (!t) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'bgSync'; el.className = 'bgwarm bgsync'; document.body.append(el); }
+  el.textContent = t;
+}
+const syncLabel = k => /^bt_h_/.test(k) ? 'body grafů' : /^bt_arch_/.test(k) ? 'archiv ' + (C(k.slice(8))?.name || '') : /^bt_c_/.test(k) ? (C(k.split('_')[2])?.name || 'stát') : 'ostatní';
+// mode: 'front' = co je vidět (čeká se na to), 'rest' = zbytek na pozadí, [klíče] = jen tyhle; got = sem se přidají změněné klíče
+async function syncPullInner(noPush, mode = 'front', got) {
   let remote;
   if (!REMOTE) { try { remote = await SERVER_BACKEND.getAll(); REMOTE = SERVER_BACKEND; } catch { SYNC.ok = false; return false; } }
-  else { try { remote = await REMOTE.getAll(); } catch (e) { SYNC.ok = false; if (e.message === 'auth') driveLost(); return false; } }
+  else { try { remote = await REMOTE.getAll(Array.isArray(mode) ? mode : undefined); } catch (e) { SYNC.ok = false; if (e.message === 'auth') driveLost(); return false; } }
   SYNC.ok = true;
-  const meta = syncMeta(), seen = syncSeen(); let changed = false;
-  // ⚡ (27/11) POŘADÍ podle toho, co je vidět: smazané → kalendář → otevřený stát a období → moje uložené / zvoneček →
-  // zbytek otevřeného státu → ostatní státy → body grafů (16 × 3 MB) úplně nakonec. Mezi soubory se stránce nechá
-  // čas na vykreslení a během posouvání se čeká (dřív se všechno sloučilo v jednom kuse = zamrzlá stránka ~2 s).
-  const pri = k => k === 'bt_tomb' ? 0 : /^bt_cal/.test(k) ? 1 : TIME_PERIODS.includes(S.period) && k === ckey(S.country, S.period) ? 2
-    : /^bt_(drop|star|mixsaved|folds|block|new|busy)/.test(k) ? 3 : k.startsWith(`bt_c_${S.country}_`) ? 4 : /^bt_h_/.test(k) ? 9 : /^bt_arch_/.test(k) ? 8 : 5;
-  for (const [k, e] of Object.entries(remote).sort(([a], [b]) => pri(a) - pri(b))) {
+  const lazy = REMOTE === DRIVE_BACKEND, meta = syncMeta(), seen = syncSeen(), pend = SYNC.pend ||= new Set();
+  // (server.py posílá všechno naráz → tam se vše zpracuje hned)
+  const inPass = k => !lazy || (Array.isArray(mode) ? mode.includes(k) : mode === 'rest' ? syncPri(k) > FRONT_PRI : syncPri(k) <= FRONT_PRI);
+  const has = k => kvRaw(k) !== null || (/^bt_h_/.test(k) && !!HCACHE[k]);
+  let changed = false, restNeed = false;
+  const left = [];
+  for (const [k, e] of Object.entries(remote)) {
+    if (!SHARED_RX.test(k)) continue;
     // (nerozbalovat celý klíč jen kvůli kontrole – 115 klíčů / 19 MB při každém stažení)
-    if (!SHARED_RX.test(k) || (kvRaw(k) !== null && seen[k] === e.t)) continue;
-    SYNC.pulling = false;
-    if (changed) await syncBreath(); // předchozí soubor se zpracoval → chvilka pro prohlížeč (a počkat, když posouváš)
-    SYNC.pulling = true;
-    // body grafů: naše „živá“ verze v paměti (i s ještě neuloženými body), ať se při sloučení neztratí
-    const isH = /^bt_h_/.test(k), mine = isH && HCACHE[k] ? HCACHE[k] : ls(k, null);
-    // když u nás data chybí (nové zařízení, smazaný prohlížeč), bereme z Disku vždycky.
-    // Jinak slučujeme, kdykoli se soubor na Disku ZMĚNIL od posledně – i když jsme mezitím něco změnili i my
-    // (dřív se pak data z druhého zařízení přeskočila a pak přepsala)
-    if (!SHARED_RX.test(k) || (mine != null && seen[k] === e.t)) continue;
-    // Disk poslal jen změněné soubory klíče – když tu data chybí, nebo se nezměnil žádný stažený soubor, stáhnout celé
-    if (e.load && (mine == null || e.v == null)) { try { e.v = await e.load(); } catch {} if (e.v == null) continue; }
-    seen[k] = e.t;
-    // všechno se SLUČUJE – stejný účet na PC i mobilu zapisuje do stejného souboru, tak novější verze
-    // nesmí přepsat starší (prázdné zařízení by smazalo ⭐ nebo blokace); smazání řeší bt_tomb
-    // máme tu změnu, která ještě není na Disku (novější než všechno tam)? jinak sloučená verze nic nového nepřináší
-    // a zpátky ji NEposíláme – dřív se PC, mobil a grafik takhle donekonečna přeposílali tatáž data
-    const v = mine == null ? e.v : mergeKey(k, mine, e.v);
-    // máme po sloučení něco, co na Disku chybí (odkaz z mobilu, který nestihl odejít, než PC Disk změnilo)? → poslat,
-    // i když je soubor na Disku novější (dřív by to na mobilu zůstalo navždy)
-    // (i ZMĚNA položky – přesun videa v kalendáři: stejný počet, ale novější „at“ než na Disku)
-    const navic = mine != null && e.v != null && /^bt_(drop|mixsaved|star|cal|folds)/.test(k) && (Array.isArray(v)
-      ? v.length > (Array.isArray(e.v) ? e.v.length : 0)
-      : !!v && typeof v === 'object' && Object.entries(v).some(([id, x]) => !(id in (e.v || {})) || (x && typeof x === 'object' && (x.at || 0) > (e.v[id]?.at || 0))));
-    const localNewer = mine != null && ((meta[k] || 0) > e.t || navic);
-    kvSetRaw(k, JSON.stringify(v));
-    if (isH) { if (HDIRTY.delete(k)) SYNC.dirty[k] = true; HCACHE[k] = v; } // sloučeno i s neuloženými body → ty jdou dál na Disk
-    if (localNewer || SYNC.dirty[k]) { meta[k] = Date.now(); SYNC.dirty[k] = true; } // naše změny → poslat dál
-    else meta[k] = e.t;
-    changed = true; (SYNC.changedKeys ||= new Set()).add(k); // které klíče se změnily (stránka podle nich pozná, jestli překreslit)
-    SYNC.pulling = false; // (mezi soubory smí stránka normálně ukládat – tvoje změny se označí k odeslání)
+    const need = e.todo > 0 || ((!has(k) || seen[k] !== e.t) && !SYNC.nope?.has(k + '|' + e.t));
+    if (!inPass(k)) {
+      restNeed ||= need;
+      // 🔒 tenhle klíč ještě čeká na sloučení (na pozadí) → do té doby ho NEnahrávat, jinak by se přepsalo,
+      // co do NAŠEHO souboru mezitím dalo druhé zařízení (PC a mobil majitele zapisují do stejného souboru)
+      if (lazy && need && (e.todo ? e.mineChanged : has(k))) pend.add(k);
+      continue;
+    }
+    if (!need) { pend.delete(k); continue; }
+    left.push([k, e]);
   }
-  SYNC.pulling = false; saveMeta(); saveSeen();
-  for (const k of kvKeys()) if (SHARED_RX.test(k) && (!remote[k] || (meta[k] || 0) > remote[k].t)) { meta[k] ??= Date.now(); SYNC.dirty[k] = true; }
-  saveMeta(); if (!noPush) syncPush(true); SYNC.last = Date.now();
+  const total = left.length; let done = 0;
+  while (left.length) {
+    // pořadí znovu při každém klíči: když mezitím klikneš na jiný stát / období, jeho data jdou hned na řadu
+    if (left.length > 1) left.sort(([a], [b]) => syncPri(a) - syncPri(b));
+    const [k, e] = left.shift();
+    if (changed) await syncBreath(); // předchozí soubor se zpracoval → chvilka pro prohlížeč (a počkat, když posouváš)
+    if (mode === 'rest') syncNote(`☁️ na pozadí: ${syncLabel(k)} (${++done}/${total})`);
+    if (e.get) {
+      // když u nás data chybí (nové zařízení, smazaný prohlížeč), stáhnout všechny soubory klíče
+      const job = e.todo || !has(k) ? e.get(!has(k)) : null;
+      // pár dalších souborů stahovat dopředu (ať se nečeká na každý zvlášť), ale ne všechno naráz (paměť mobilu)
+      let n = 0; for (const [, x] of left) { if (n >= 6) break; if (x.todo) { x.prefetch(); n += x.todo; } }
+      try { await job; }
+      catch (err) { if (err.message === 'auth') { SYNC.ok = false; driveLost(); return changed; } continue; }
+    }
+    // body grafů: naše „živá“ verze v paměti (i s ještě neuloženými body), ať se při sloučení neztratí
+    // (čte se až PO stažení – mezitím mohly přibýt body)
+    const isH = /^bt_h_/.test(k);
+    let mine = isH && HCACHE[k] ? HCACHE[k] : ls(k, null);
+    // Slučujeme, kdykoli se soubor na Disku ZMĚNIL od posledně – i když jsme mezitím něco změnili i my
+    // (dřív se pak data z druhého zařízení přeskočila a pak přepsala)
+    if (mine != null && seen[k] === e.t) { pend.delete(k); continue; }
+    // nezměnil se žádný soubor, ale sloučené to u nás ještě není → stáhnout celé
+    if (e.v == null && e.load) { try { e.v = await e.load(); } catch {} mine = isH && HCACHE[k] ? HCACHE[k] : ls(k, null); }
+    if (e.v == null) { (SYNC.nope ||= new Set()).add(k + '|' + e.t); continue; } // (prázdné soubory) – nezkoušet při každém kole znovu
+    SYNC.pulling = true; // (jen na tenhle kus bez čekání – během stahování smí stránka normálně ukládat a tvoje změny se označí k odeslání)
+    try {
+      seen[k] = e.t;
+      // všechno se SLUČUJE – stejný účet na PC i mobilu zapisuje do stejného souboru, tak novější verze
+      // nesmí přepsat starší (prázdné zařízení by smazalo ⭐ nebo blokace); smazání řeší bt_tomb
+      // máme tu změnu, která ještě není na Disku (novější než všechno tam)? jinak sloučená verze nic nového nepřináší
+      // a zpátky ji NEposíláme – dřív se PC, mobil a grafik takhle donekonečna přeposílali tatáž data
+      const v = mine == null ? e.v : mergeKey(k, mine, e.v);
+      // máme po sloučení něco, co na Disku chybí (odkaz z mobilu, který nestihl odejít, než PC Disk změnilo)? → poslat,
+      // i když je soubor na Disku novější (dřív by to na mobilu zůstalo navždy)
+      // (i ZMĚNA položky – přesun videa v kalendáři: stejný počet, ale novější „at“ než na Disku)
+      const navic = mine != null && e.v != null && /^bt_(drop|mixsaved|star|cal|folds)/.test(k) && (Array.isArray(v)
+        ? v.length > (Array.isArray(e.v) ? e.v.length : 0)
+        : !!v && typeof v === 'object' && Object.entries(v).some(([id, x]) => !(id in (e.v || {})) || (x && typeof x === 'object' && (x.at || 0) > (e.v[id]?.at || 0))));
+      const localNewer = mine != null && ((meta[k] || 0) > e.t || navic);
+      kvSetRaw(k, JSON.stringify(v));
+      if (isH) { if (HDIRTY.delete(k)) SYNC.dirty[k] = true; HCACHE[k] = v; } // sloučeno i s neuloženými body → ty jdou dál na Disk
+      if (localNewer || SYNC.dirty[k]) { meta[k] = Date.now(); SYNC.dirty[k] = true; } // naše změny → poslat dál
+      else meta[k] = e.t;
+      changed = true; pend.delete(k);
+      (got || (SYNC.changedKeys ||= new Set())).add(k); // které klíče se změnily (stránka podle nich pozná, jestli překreslit)
+    } finally { SYNC.pulling = false; }
+    // stažení na pozadí došlo k tomu, na co se právě díváš (přepnul jsi stát) → ukázat hned
+    if (mode === 'rest' && syncPri(k) <= FRONT_PRI) { reloadMemory(); calmRerender(); }
+  }
+  saveMeta(); saveSeen(); if (lazy) DRIVE_BACKEND.saveMeta(true);
+  for (const k of kvKeys()) if (SHARED_RX.test(k) && inPass(k) && !pend.has(k) && (!remote[k] || (meta[k] || 0) > remote[k].t)) { meta[k] ??= Date.now(); SYNC.dirty[k] = true; }
+  saveMeta();
+  if (lazy && mode === 'front' && restNeed) syncRest(); // zbytek na pozadí
+  if (!noPush) syncPush(true);
+  if (mode === 'front') SYNC.last = Date.now();
   return changed;
 }
 
@@ -4753,7 +4944,7 @@ function showHistory(it) {
   const rankHtml = rankParts(it.chId && !upl);
   const ov = document.createElement('div'); ov.className = 'histov';
   ov.innerHTML = `<div class="histbox"><button class="histx" title="Zavřít">✖</button><div class="histmain">
-    <h3 data-orig="${esc(it.t)}">📈 ${esc(trT(it.t))}</h3><div class="ch">${it.chId ? `<button class="subsbtn" data-histch title="Statistiky kanálu a úspěchy jeho videí">👥 ${esc(it.ch)}</button>` : esc(it.ch)} · ${n(it.views)} zhlédnutí ·${pts.length - 1} ${pts.length - 1 === 1 ? 'měření' : 'měření'}${pts.length <= 3 ? ' – víc bodů přibude s každou obnovou (na všech zařízeních)' : ''}</div>
+    <h3 data-orig="${esc(it.t)}">📈 ${esc(trT(it.t))}</h3><div class="ch">${it.chId ? `<button class="subsbtn" data-histch title="Statistiky kanálu a úspěchy jeho videí">👥 ${esc(it.ch)}</button>` : esc(it.ch)} · ${n(it.views)} zhlédnutí ·${pts.length - 1} ${pts.length - 1 === 1 ? 'měření' : 'měření'}${pts.length <= 3 ? ' – víc bodů přibude s každou obnovou (na všech zařízeních)' : ''} ${(CD_IT.set(it.id, it), cdSelBtn(it.id, 'cmpselh', true))}</div>
     <div class="rankbox">${rankHtml}</div>
     <div class="cmpkey" hidden></div><div class="histchart"></div>
     <div class="cmpbox" hidden><div class="cmphead"><b>⚖️ Porovnat s jiným videem</b> <span class="ch">– ➕ přidá video do grafu jako další čáru (až 5)</span></div>
@@ -4993,6 +5184,32 @@ async function chFetch(chId, more, force) {
 }
 // (29/11) bublina u grafů kanálu – stejný vzhled jako ve Výrobě (#sttip), ale vlastní prvek (Výroba svou bublinu schovává)
 function chTipEl() { let el = document.getElementById('chtip'); if (!el) { el = document.createElement('div'); el.id = 'chtip'; document.body.append(el); } return el; }
+// ≈ zhlédnutí získaná v každém úseku: přírůstek mezi dvěma měřeními videa se rozdělí podle času
+// (jen videa, která stránka měří – zhruba mladší 30 dní; maxGap = delší mezery mezi měřeními vynechat)
+// est = kolik z přírůstku je jen ROZPOČÍTANÉ přes mezeru mezi měřeními delší než 36 h (výpadek robota, video nalezené
+// pozdě) – takový den nemusí ukazovat skutečný propad/špičku, v grafu je vidět jako odhad (měření 1× denně ještě stačí)
+// (8/12) vytaženo z panelu kanálu – stejný výpočet používá i ⚖️ porovnání kanálů dole
+function viewGains(items, bk, ptsOf, maxGap = Infinity) {
+  const tot = bk.map(() => 0), est = bk.map(() => 0), per = [];
+  if (!bk.length) return {tot, est, per};
+  for (const x of items) {
+    const p = ptsOf(x); if (p.length < 2) continue; let g = null;
+    for (let i = 1; i < p.length; i++) {
+      const ta = p[i - 1][0], tb = p[i][0], d = p[i][1] - p[i - 1][1], long = tb - ta > 36 * 3600e3;
+      // ⚠️ (29/11) úsek od ZVEŘEJNĚNÍ (0 zhlédnutí) k prvnímu měření jen u videa změřeného do 2 dnů – video, které
+      // stránka nikdy neměřila (jen dnešní číslo), by jinak rozpočítalo VŠECHNA svá zhlédnutí za celý život rovnoměrně
+      // do každého dne (i do posledních dní) → graf vyhlazený, bez skutečných propadů, a čísla skákala s počtem načtených videí
+      if (i === 1 && p[0][1] === 0 && tb - ta > 48 * 3600e3) continue;
+      if (d <= 0 || tb <= ta || tb - ta > maxGap || tb <= bk[0].a || ta >= bk[bk.length - 1].b) continue;
+      let k = 0; while (k < bk.length - 1 && bk[k].b <= ta) k++;
+      for (; k < bk.length && bk[k].a < tb; k++) { const s = Math.max(ta, bk[k].a), e = Math.min(tb, bk[k].b); if (e > s) { const v = d * (e - s) / (tb - ta); tot[k] += v; if (long) est[k] += v; (g ||= bk.map(() => 0))[k] += v; } }
+    }
+    if (g) per.push({x, g});
+  }
+  return {tot, est, per};
+}
+// 🔴 živě / 📱 short / 🎬 video (stejně jako v panelu kanálu)
+const kindOf = x => (x.live ?? LIVE_RX.test(x.t || '')) ? 'live' : (x.short ?? (x.dur > 0 && x.dur <= 180)) ? 'short' : 'video';
 function showChannel(from) {
   const chId = from.chId, c = from.c || C(S.country), DAY = 864e5, HCOV = (HIST_DAYS - 1) * DAY; // grafy videí sahají 44 dní zpět
   // range: 7 / 28 / 90 / 365 / all / custom (od–do) · metric = co ukazuje hlavní graf (karta nahoře, jako v YouTube Studiu)
@@ -5047,25 +5264,7 @@ function showChannel(from) {
   const ptsOf = x => { let p = PTS.get(x.id); if (!p) PTS.set(x.id, p = histOf(x)); return p; };
   // est = kolik z přírůstku je jen ROZPOČÍTANÉ přes mezeru mezi měřeními delší než 36 h (výpadek robota, video nalezené
   // pozdě) – takový den nemusí ukazovat skutečný propad/špičku, v grafu je vidět jako odhad (měření 1× denně ještě stačí)
-  function gains(items, bk, maxGap = Infinity) {
-    const tot = bk.map(() => 0), est = bk.map(() => 0), per = [];
-    if (!bk.length) return {tot, est, per};
-    for (const x of items) {
-      const p = ptsOf(x); if (p.length < 2) continue; let g = null;
-      for (let i = 1; i < p.length; i++) {
-        const ta = p[i - 1][0], tb = p[i][0], d = p[i][1] - p[i - 1][1], long = tb - ta > 36 * 3600e3;
-        // ⚠️ (29/11) úsek od ZVEŘEJNĚNÍ (0 zhlédnutí) k prvnímu měření jen u videa změřeného do 2 dnů – video, které
-        // stránka nikdy neměřila (jen dnešní číslo), by jinak rozpočítalo VŠECHNA svá zhlédnutí za celý život rovnoměrně
-        // do každého dne (i do posledních dní) → graf vyhlazený, bez skutečných propadů, a čísla skákala s počtem načtených videí
-        if (i === 1 && p[0][1] === 0 && tb - ta > 48 * 3600e3) continue;
-        if (d <= 0 || tb <= ta || tb - ta > maxGap || tb <= bk[0].a || ta >= bk[bk.length - 1].b) continue;
-        let k = 0; while (k < bk.length - 1 && bk[k].b <= ta) k++;
-        for (; k < bk.length && bk[k].a < tb; k++) { const s = Math.max(ta, bk[k].a), e = Math.min(tb, bk[k].b); if (e > s) { const v = d * (e - s) / (tb - ta); tot[k] += v; if (long) est[k] += v; (g ||= bk.map(() => 0))[k] += v; } }
-      }
-      if (g) per.push({x, g});
-    }
-    return {tot, est, per};
-  }
+  const gains = (items, bk, maxGap) => viewGains(items, bk, ptsOf, maxGap); // (8/12) společné s ⚖️ porovnáním kanálů
   // ---- bublina (najetí myší / ťuk): celkem + každé video s náhledem, jako ve Výrobě ----
   function tipHtml(cd, k) {
     const mob = matchMedia('(hover: none)').matches, nG = mob ? 3 : 7, nP = mob ? 3 : 8; // 📱 malá bublina: jen 3 videa
@@ -5116,8 +5315,8 @@ function showChannel(from) {
   // „× obvyklého“: proti typickému videu kanálu stejného typu (čerstvá videa ještě rostou → bez čísla)
   const relOf = all => { const now = Date.now(), m = {}; for (const k in KD) m[k] = typ(all.filter(x => kind(x) === k));
     return x => { const mm = m[kind(x)]; return mm && now - pubT(x) > 2 * DAY ? (x.views || 0) / Math.max(mm, 100) : null; }; };
-  const row = (x, rel, all) => { const r = rel(x), pts = ptsOf(x), b = isBrawl(x);
-    return `<div class="chrow${b ? '' : ' nob'}" data-id="${esc(x.id)}">
+  const row = (x, rel, all) => { const r = rel(x), pts = ptsOf(x), b = isBrawl(x); CD_IT.set(x.id, x);
+    return `<div class="chrow${b ? '' : ' nob'}" data-id="${esc(x.id)}">${cdSelBtn(x.id, 'cmpselr')}
       <button class="chth" data-chplay="${esc(x.id)}" title="Pustit tady"><img src="https://i.ytimg.com/vi/${esc(x.id)}/mqdefault.jpg" alt="" loading="lazy"><span class="dur">${dur(x.dur)}</span></button>
       <div class="chinfo"><a class="title" href="${ytUrl(x.id)}" target="_blank" rel="noopener" title="${esc(x.t)}" data-orig="${esc(x.t)}">${esc(trT(x.t))}</a>
         <div class="ch"><b>${n(x.views)}</b> zhl. · ${fmtD(pubT(x))} (${ago(x.ageH)}) · ${KD[kind(x)].ic}${r != null ? ` · <b class="${r >= 2 ? 'hotx' : r < .5 ? 'lowx' : ''}">${dec(r)}× obvyklého</b>` : ' · 🆕 ještě roste'}${b ? '' : ' · <span title="Stránka ho mezi Brawl videa nepočítá">není Brawl</span>'}</div></div>
@@ -5279,6 +5478,7 @@ function showChannel(from) {
     const head = `<div class="chhead">${sn.thumbnails ? `<img class="chav" src="${esc(sn.thumbnails.medium?.url || sn.thumbnails.default?.url || '')}" alt="">` : '<span class="chav chav0">👥</span>'}
         <div class="chhd"><h3><a href="https://www.youtube.com/channel/${esc(chId)}" target="_blank" rel="noopener" title="Otevřít kanál na YouTube">${esc(sn.title || from.ch)} ↗</a></h3>
         <div class="ch">${[st.hiddenSubscriberCount ? '' : `<b>${n(st.subscriberCount != null ? +st.subscriberCount : from.subs)}</b> odběratelů`, st.viewCount ? `${n(+st.viewCount)} zhlédnutí celkem` : '', st.videoCount ? `${n(+st.videoCount)} videí` : '', sn.country ? esc(sn.country) : '', sn.publishedAt ? 'na YouTube od ' + new Date(sn.publishedAt).getFullYear() : ''].filter(Boolean).join(' · ')}</div>
+        <div class="chcmprow">${cdChBtn(chId, sn.title || from.ch || '', true)}</div>
         </div></div>`; // (29/11) popis kanálu uživatel nechce vidět
     // (29/11) dokud nedorazí aktuální data z YouTube, žádná čísla – dřív se ukázala polovičatá (nižší) a pak „poskočila“
     if (V.first && !V.err) { ov.querySelector('.chbody').innerHTML = `${head}<div class="ch chmsg">${V.msg || '⏳ Načítám aktuální data kanálu z YouTube…'}</div><div class="chskel"></div>`; return; }
@@ -5377,6 +5577,273 @@ function showChannel(from) {
     }
   });
 }
+// ---------- ⚖️ (8/12) POROVNÁNÍ DOLE: vybraná videa i YouTube kanály v jednom grafu ----------
+// U každého videa (karta, řádek v panelu kanálu, velký graf) je ⚖️ – vybraná videa se sbírají v liště DOLE a „📈 Ukázat
+// grafy“ nad ní otevře jejich křivky přes sebe (barva + číslo jako na kartě). Další karty jde přidávat i s otevřeným grafem.
+// Stejně kanály (⚖️ v 📺 YouTube kanály / v panelu kanálu): zhlédnutí za den nebo součet, typické video, kolik vydal.
+// Výběr se pamatuje jen v tomhle prohlížeči (localStorage) – nic se neposílá na Disk ani jinam.
+const CD_COLS = ['#ffcc00', '#4fa3ff', '#c77dff', '#ff9f43', '#ff6fa8', '#5ee6c8'], CD_NUM = ['①', '②', '③', '④', '⑤', '⑥'];
+const CD_IT = new Map(); // videa z panelu kanálu / velkého grafu (karty mají CARD_ITEMS)
+const CDV = ['id', 't', 'pub', 'views', 'st', 'dur', 'ch', 'chId', 'subs', 'short', 'live'];
+const CMPD = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem('bt_cmpdock')) || {}; } catch {}
+  return {v:Array.isArray(s.v) ? s.v.slice(0, 6) : [], c:Array.isArray(s.c) ? s.c.slice(0, 6) : [], tab:s.tab === 'c' ? 'c' : 'v', open:false,
+    mode:'age', cut:'same', log:null, clog:null, range:28, src:'video', metric:'day', msg:''}; })();
+const cdSave = () => { try { localStorage.setItem('bt_cmpdock', JSON.stringify({v:CMPD.v, c:CMPD.c, tab:CMPD.tab})); } catch {} };
+const cdEntry = id => CMPD.v.find(e => e.id === id);
+const cdItem = id => CARD_ITEMS.get(id) || CD_IT.get(id) || allVideos().get(id)?.x || null;
+const cdFreeCol = l => CD_COLS.find(k => !l.some(e => e.col === k)) || CD_COLS[0];
+const cdAge = ms => ago(Math.max(0, ms) / 3600e3).replace('před ', '');
+const niceMaxV = v => { const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+const CD_TXT = {v:['⚖️ Přidat do porovnání dole (graf přes sebe s dalšími videi)', 'V porovnání dole – klik = odebrat', ' Porovnat', ' V porovnání'],
+  c:['⚖️ Porovnat s jinými kanály (lišta dole)', 'V porovnání kanálů dole – klik = odebrat', ' Porovnat s jiným kanálem', ' V porovnání kanálů']};
+function cdSelBtn(id, cls = '', wide = false) {
+  const i = CMPD.v.findIndex(e => e.id === id), e = CMPD.v[i];
+  return `<button class="cmpsel ${cls}${wide ? ' wide' : ''}${e ? ' on' : ''}" data-cmpsel="${esc(id)}"${e ? ` style="--cc:${e.col}"` : ''} title="${CD_TXT.v[e ? 1 : 0]}">${e ? CD_NUM[i] : '⚖️'}${wide ? CD_TXT.v[e ? 3 : 2] : ''}</button>`;
+}
+// (uvnitř řádku kanálu, který je sám tlačítko → span s role=button)
+function cdChBtn(chId, name, wide = false) {
+  const i = CMPD.c.findIndex(e => e.chId === chId), e = CMPD.c[i];
+  return `<span role="button" tabindex="0" class="cmpsel kancmp${wide ? ' wide' : ''}${e ? ' on' : ''}" data-cmpch="${esc(chId)}" data-chname="${esc(name)}"${e ? ` style="--cc:${e.col}"` : ''} title="${CD_TXT.c[e ? 1 : 0]}">${e ? CD_NUM[i] : '⚖️'}${wide ? CD_TXT.c[e ? 3 : 2] : ''}</span>`;
+}
+// stav ⚖️ všude na stránce (karty, řádky, hlavičky) bez překreslování
+function cdMark() {
+  const set = (b, list, i, T) => { const e = list[i];
+    b.classList.toggle('on', !!e); e ? b.style.setProperty('--cc', e.col) : b.style.removeProperty('--cc');
+    b.textContent = (e ? CD_NUM[i] : '⚖️') + (b.classList.contains('wide') ? T[e ? 3 : 2] : ''); b.title = T[e ? 1 : 0]; return e; };
+  document.querySelectorAll('[data-cmpsel]').forEach(b => { const e = set(b, CMPD.v, CMPD.v.findIndex(x => x.id === b.dataset.cmpsel), CD_TXT.v), card = b.closest('.card');
+    if (card) { card.classList.toggle('cmpon', !!e); e ? card.style.setProperty('--cc', e.col) : card.style.removeProperty('--cc'); } });
+  document.querySelectorAll('[data-cmpch]').forEach(b => set(b, CMPD.c, CMPD.c.findIndex(x => x.chId === b.dataset.cmpch), CD_TXT.c));
+}
+function cdToggleV(id) {
+  const i = CMPD.v.findIndex(e => e.id === id);
+  if (i >= 0) CMPD.v.splice(i, 1);
+  else {
+    const x = cdItem(id); if (!x) return;
+    if (CMPD.v.length >= CD_COLS.length) { status(`⚖️ Najednou jde porovnat nejvýš ${CD_COLS.length} videí – nejdřív nějaké odeber (✖ v liště dole).`, true); return; }
+    CMPD.v.push({id, x:Object.fromEntries(CDV.filter(k => x[k] != null).map(k => [k, x[k]])), cid:x.c?.id || null, col:cdFreeCol(CMPD.v)});
+    CMPD.tab = 'v';
+  }
+  cdSave(); cdMark(); cdRender();
+}
+function cdToggleC(chId, name) {
+  const i = CMPD.c.findIndex(e => e.chId === chId);
+  if (i >= 0) CMPD.c.splice(i, 1);
+  else {
+    if (CMPD.c.length >= CD_COLS.length) { status(`⚖️ Najednou jde porovnat nejvýš ${CD_COLS.length} kanálů – nejdřív nějaký odeber (✖ v liště dole).`, true); return; }
+    CMPD.c.push({chId, name:name || '', col:cdFreeCol(CMPD.c)}); CMPD.tab = 'c';
+  }
+  cdSave(); cdMark(); cdRender(); cdLoadCh();
+}
+// videa kanálu: uložené statistiky kanálu (💾 bt_chs) + co stránka zná ze všech států (to má grafy)
+function cdChVideos(chId) {
+  const s = chLoad(chId); if (s && (!CHFULL[chId] || s.at > CHFULL[chId].at)) CHFULL[chId] = s;
+  const by = new Map();
+  for (const e of allVideos().values()) if (e.x.chId === chId) by.set(e.x.id, e.x);
+  for (const x of CHFULL[chId]?.items || []) { const o = by.get(x.id); if (!o || (x.st || 0) >= (o.st || 0)) by.set(x.id, x); }
+  return [...by.values()];
+}
+// kanál, který ještě nikdo neotevřel (nebo dávno): dotáhnout z YouTube (stejně jako panel kanálu – asi 3 jednotky z 10 000)
+const CD_TRIED = new Set(); let CD_BUSY = false;
+async function cdLoadCh() {
+  if (CD_BUSY || !S.key) return;
+  const todo = CMPD.c.find(e => { if (CD_TRIED.has(e.chId)) return false; const s = CHFULL[e.chId] || chLoad(e.chId); return !s || Date.now() - s.at > CH_FRESH; });
+  if (!todo) return;
+  CD_BUSY = true; CD_TRIED.add(todo.chId); CMPD.msg = `⏳ Dotahuji kanál ${todo.name || ''} z YouTube…`;
+  if (CMPD.open && CMPD.tab === 'c') cdRender();
+  try { const e = await chFetch(todo.chId); if (e?.ch?.snippet?.title) todo.name = e.ch.snippet.title; CMPD.msg = ''; }
+  catch (err) { CMPD.msg = '⚠️ ' + err.message; }
+  finally { CD_BUSY = false; }
+  cdSave(); cdRender(); cdLoadCh();
+}
+// hodnota čáry v čase t (mezi body dopočítaná), null = čára tam nesahá
+const cdAt = (p, t) => { if (!p.length || t < p[0][0] || t > p[p.length - 1][0]) return null; const i = p.findIndex(q => q[0] >= t); if (i <= 0) return p[0][1];
+  const a = p[i - 1], b = p[i]; return Math.round(a[1] + (b[1] - a[1]) * (t - a[0]) / Math.max(1, b[0] - a[0])); };
+let CD_ST = null, CD_TIPON = false;
+function cdTip(html, cx, cy, touch) {
+  const el = chTipEl(); if (el._h !== html) { el.innerHTML = html; el._h = html; }
+  const w = el.offsetWidth, h = el.offsetHeight; let L = cx + 18, T = touch ? cy - h - 24 : cy - h / 2;
+  if (L + w > innerWidth - 8) L = cx - w - 18;
+  L = Math.max(8, Math.min(L, innerWidth - w - 8)); T = Math.max(8, Math.min(T, innerHeight - h - 8));
+  el.style.transform = `translate(${L}px,${T}px)`; el.classList.add('show'); CD_TIPON = true;
+}
+function cdTipHide() { if (!CD_TIPON) return; CD_TIPON = false; document.getElementById('chtip')?.classList.remove('show'); document.querySelectorAll('#cmpdock .cdguide').forEach(g => g.style.display = 'none'); }
+// osy grafu: y (normální / logaritmická) + popisky x
+function cdAxes(W, H, L, R, T, B, v1, log, xl) {
+  const Y = v => H - B - histY(v, v1, log) * (H - B - T);
+  const ticks = log ? [0, ...Array.from({length:Math.floor(Math.log10(v1))}, (_, i) => 10 ** (i + 1))] : [0, 1, 2, 3, 4].map(i => v1 * i / 4);
+  return ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="currentColor" opacity=".08"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${n(v)}</text>`).join('')
+    + xl.map(([x, t, anc]) => `<text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="${anc || 'middle'}" font-size="11" fill="currentColor" opacity=".6">${t}</text>`).join('');
+}
+const cdSeg = (key, cur, opts) => `<span class="seg">${opts.map(([v, l, t]) => `<button data-cdset="${key}:${v}" class="${String(cur) === String(v) ? 'on' : ''}"${t ? ` title="${esc(t)}"` : ''}>${l}</button>`).join('')}</span>`;
+// 🎬 videa: křivky zhlédnutí přes sebe – „od zveřejnění“ (jako v YouTube Studiu) nebo „podle data“
+function cdVideoBody(box) {
+  const W = Math.round(Math.max(280, Math.min(1100, box.clientWidth - 2))), mob = W < 560, H = mob ? 190 : 240, L = 52, R = 14, T = 10, B = 24, now = Date.now();
+  const all = CMPD.v.map((e, i) => {
+    const cur = cdItem(e.id); if (cur && (cur.st || 0) >= (e.x.st || 0)) for (const k of CDV) if (cur[k] != null) e.x[k] = cur[k]; // čerstvější číslo z karty
+    if (!e.cid && cur?.c?.id) e.cid = cur.c.id;
+    const pts = histOf(e.x), pub = +new Date(e.x.pub); return {e, i, pts, pub, ok:pts.length >= 3, age:pts[pts.length - 1][0] - pub};
+  });
+  const withG = all.filter(l => l.ok), age = CMPD.mode === 'age';
+  let svg = '', t0 = 0, t1 = 1, lines = [], log = false;
+  if (withG.length) {
+    if (age) {
+      const minA = Math.min(...withG.map(l => l.age)), maxA = Math.min(30 * 864e5, Math.max(...withG.map(l => l.age)));
+      t1 = Math.max(3600e3, CMPD.cut === 'same' ? minA : maxA);
+      lines = withG.map(l => { const p = l.pts.map(q => [q[0] - l.pub, q[1]]).filter(q => q[0] <= t1), v = viewsAt(l.pts, t1);
+        if (v != null && p[p.length - 1][0] < t1) p.push([t1, v]); return {...l, p}; });
+    } else {
+      t0 = Math.min(...withG.map(l => l.pub)); t1 = now;
+      lines = withG.map(l => ({...l, p:l.pts}));
+    }
+    const fins = lines.map(l => l.p[l.p.length - 1][1]).filter(v => v > 0);
+    log = lines.length > 1 && (CMPD.log ?? (fins.length > 1 && Math.max(...fins) / Math.max(1, Math.min(...fins)) > 20));
+    const vmax = Math.max(1, ...lines.flatMap(l => l.p.map(q => q[1]))), v1 = log ? vmax : niceMaxV(vmax);
+    const X = t => L + (t - t0) / Math.max(1, t1 - t0) * (W - L - R), Y = v => H - B - histY(v, v1, log) * (H - B - T);
+    const span = t1 - t0, xl = [0, 1, 2, 3, 4].filter(k => !mob || k % 2 === 0).map(k => { const t = t0 + span * k / 4;
+      return [X(t), age ? (k ? '+' + cdAge(t) : 'zveřejnění') : span < 3 * 864e5 ? `${new Date(t).getDate()}. ${new Date(t).getMonth() + 1}. ${new Date(t).getHours()}:00` : `${new Date(t).getDate()}. ${new Date(t).getMonth() + 1}.`, k === 0 ? 'start' : k === 4 ? 'end' : 'middle']; });
+    const few = lines.reduce((s, l) => s + l.p.length, 0) < 400;
+    const body = lines.map(l => `<polyline points="${l.p.map(q => `${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="${l.e.col}" stroke-width="2.4" stroke-linejoin="round" opacity=".95"/>`
+      + (few ? l.p.slice(1).map(q => `<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="2.2" fill="${l.e.col}"/>`).join('') : '')
+      + (() => { const q = l.p[l.p.length - 1]; return `<text x="${Math.min(W - R - 2, X(q[0]) + 3).toFixed(1)}" y="${(Y(q[1]) - 5).toFixed(1)}" font-size="13" font-weight="900" fill="${l.e.col}" text-anchor="${X(q[0]) > W - R - 16 ? 'end' : 'start'}">${CD_NUM[l.i]}</text>`; })()).join('');
+    svg = `<svg class="cdsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${cdAxes(W, H, L, R, T, B, v1, log, xl)}${body}<line class="cdguide" y1="${T}" y2="${H - B}" stroke="currentColor" opacity=".4" stroke-dasharray="3 3" style="display:none"/></svg>`;
+    CD_ST = {W, L, R, tip:x => {
+      const t = t0 + (x - L) / (W - L - R) * (t1 - t0), vals = lines.map(l => ({l, v:cdAt(l.p, t)})).filter(o => o.v != null); if (!vals.length) return null;
+      const mx = Math.max(1, ...vals.map(o => o.v));
+      return {gx:x, html:`<div class="tth"><span>${age ? `+${cdAge(t)} od zveřejnění` : fmtDate(t)}</span></div>` + vals.sort((p, q) => q.v - p.v).map(o => `<div class="ttr ttv"><img src="https://i.ytimg.com/vi/${esc(o.l.e.id)}/mqdefault.jpg" alt=""><span>${CD_NUM[o.l.i]} ${esc(trT(o.l.e.x.t))}</span><b>${n(o.v)}</b><u><s style="width:${Math.max(2, o.v / mx * 100).toFixed(1)}%;background:${o.l.e.col}"></s></u></div>`).join('')};
+    }};
+  } else CD_ST = null;
+  // tabulka: zhlédnutí ve stejném stáří (1 h, 6 h, 24 h, 3 dny, 7 dní) – nejlepší v každém sloupci zeleně
+  const AG = [[3600e3, '1 h'], [6 * 3600e3, '6 h'], [864e5, '24 h'], [3 * 864e5, '3 dny'], [7 * 864e5, '7 dní']];
+  const rows = all.map(l => { const p = l.pts, k = p.length;
+    const rate = l.ok && p[k - 1][0] - p[k - 2][0] > 10 * 60e3 ? (p[k - 1][1] - p[k - 2][1]) / ((p[k - 1][0] - p[k - 2][0]) / 3600e3) : null;
+    const bx = now - l.pub > 2 * 864e5 ? bangerX(l.e.x) : null;
+    return {l, cols:[l.e.x.views ?? null, ...AG.map(([a]) => l.ok ? viewsAt(p, a) : null), rate != null ? Math.max(0, Math.round(rate)) : null, bx]}; });
+  const best = rows[0] ? rows[0].cols.map((_, c) => { const v = rows.map(r => r.cols[c]).filter(x => x != null); return v.length > 1 ? Math.max(...v) : null; }) : [];
+  const fmt = (v, c) => v == null ? '–' : c === rows[0].cols.length - 1 ? (v >= 10 ? Math.round(v) : v.toFixed(1).replace('.', ',')) + '×' : n(v);
+  const tab = `<div class="cdtabw"><table class="cdtab"><tr><th class="cdvh">Video</th><th>Teď</th>${AG.map(a => `<th title="Zhlédnutí ${a[1]} po zveřejnění">za ${a[1]}</th>`).join('')}<th title="Kolik přibývá za hodinu (poslední měření)">roste /h</th><th title="Kolikrát víc zhlédnutí, než má kanál obvykle (jen videa starší 2 dnů)">× obvyklého</th></tr>
+    ${rows.map(r => { const x = r.l.e.x, c = r.l.e.cid ? C(r.l.e.cid) : null;
+      return `<tr style="--cc:${r.l.e.col}"><td><div class="cdvid"><button data-cdv="${esc(r.l.e.id)}" title="Velký graf videa"><img src="https://i.ytimg.com/vi/${esc(r.l.e.id)}/mqdefault.jpg" alt="" loading="lazy"></button><span><span class="cdt" title="${esc(x.t)}">${CD_NUM[r.l.i]} ${esc(trT(x.t))}</span><span class="ch">${c ? flag(c) : ''}${esc(x.ch || '')} · ${cdAge(now - r.l.pub)}${r.l.ok ? '' : ' · <span title="Stránka tohle video zatím neměřila">bez grafu</span>'}</span></span></div></td>
+        ${r.cols.map((v, k) => `<td class="${v != null && best[k] != null && v === best[k] ? 'best' : ''}">${fmt(v, k)}</td>`).join('')}</tr>`; }).join('')}</table></div>`;
+  const ctl = `<div class="cdctl">${cdSeg('mode', CMPD.mode, [['age', '⏱ Od zveřejnění', 'Všechna videa posunutá na stejný start – kolik měla ve stejném stáří (jako v YouTube Studiu)'], ['date', '📅 Podle data', 'Skutečný čas – kdy které video rostlo']])}
+    ${age ? cdSeg('cut', CMPD.cut, [['same', 'Stejné stáří', 'Jen do stáří nejmladšího vybraného videa – férové srovnání'], ['full', 'Celý průběh', 'Celý změřený průběh (až 30 dní)']]) : ''}
+    ${lines.length > 1 ? `<button class="cmplog${log ? ' on' : ''}" data-cdlog title="Logaritmická osa: malé i velké video je vidět najednou">📏 ${log ? 'Log. osa' : 'Normální osa'}</button>` : ''}</div>`;
+  const note = withG.length ? (all.length < 2 ? '<div class="ch cdnote">Přidej další video tlačítkem ⚖️ na kartě – křivky se ukážou přes sebe.</div>' : '')
+    : '<div class="ch cdnote">Vybraná videa zatím nemají graf – stránka je ještě neměřila. Čísla „teď“ jsou v tabulce.</div>';
+  return ctl + note + svg + tab;
+}
+// 📺 kanály: zhlédnutí za den (nebo součet za období) z videí, která stránka měří – stejný výpočet jako panel kanálu
+function cdChanBody(box) {
+  const W = Math.round(Math.max(280, Math.min(1100, box.clientWidth - 2))), mob = W < 560, H = mob ? 190 : 230, L = 56, R = 14, T = 10, B = 24, now = Date.now(), D = 864e5;
+  const end = new Date(); end.setHours(0, 0, 0, 0); const b = +end + D, cov = new Date(now - (HIST_DAYS - 1) * D); cov.setHours(24, 0, 0, 0);
+  const a = Math.max(b - CMPD.range * D, +cov), bk = [], d = new Date(a);
+  while (+d < b && bk.length < 60) { const s = +d; d.setDate(d.getDate() + 1); bk.push({a:s, b:+d}); }
+  const PT = new Map(), ptsOf = x => { let p = PT.get(x.id); if (!p) PT.set(x.id, p = histOf(x)); return p; };
+  const src = CMPD.src, SL = {video:'z videí', short:'ze shorts', all:'ze všeho'}, sum = CMPD.metric === 'sum';
+  const rows = CMPD.c.map((e, i) => {
+    const all = cdChVideos(e.chId), fs = src === 'all' ? all : all.filter(x => kindOf(x) === src);
+    const g = viewGains(fs, bk, ptsOf).tot, tot = g.reduce((s, v) => s + v, 0), kk = src === 'all' ? 'video' : src;
+    const tl = all.filter(x => kindOf(x) === kk && now - +new Date(x.pub) < 120 * D);
+    let old = tl.filter(x => now - +new Date(x.pub) >= 7 * D); if (old.length < 3) old = tl.filter(x => now - +new Date(x.pub) >= 2 * D);
+    const typ = old.length ? quant(old.map(x => x.views || 0).sort((p, q) => p - q), .5) : null;
+    const upl = fs.filter(x => +new Date(x.pub) >= a && +new Date(x.pub) < b), best = upl.reduce((p, q) => !p || (q.views || 0) > (p.views || 0) ? q : p, null);
+    const st = CHFULL[e.chId]?.ch?.statistics, subs = st && !st.hiddenSubscriberCount && st.subscriberCount != null ? +st.subscriberCount : Math.max(0, ...all.map(x => x.subs || 0)) || null;
+    const days = bk.length - (bk[bk.length - 1].b > now ? 1 : 0) || 1, full = g.slice(0, days).reduce((s, v) => s + v, 0);
+    const series = sum ? g.reduce((acc, v) => (acc.push((acc[acc.length - 1] || 0) + v), acc), []) : g;
+    return {e, i, all, g, tot, perDay:full / days, typ, upl, best, subs, series, measured:g.some(v => v >= 1), saved:!!CHFULL[e.chId]?.at};
+  });
+  const nb = bk.length, bw = (W - L - R) / nb, X = k => L + bw * (k + .5), live = bk[nb - 1].b > now;
+  const fins = rows.map(r => Math.max(...r.series)).filter(v => v > 0);
+  const log = rows.length > 1 && (CMPD.clog ?? (fins.length > 1 && Math.max(...fins) / Math.max(1, Math.min(...fins)) > 20));
+  const vmax = Math.max(1, ...rows.flatMap(r => r.series)), v1 = log ? vmax : niceMaxV(vmax), Y = v => H - B - histY(v, v1, log) * (H - B - T);
+  const every = Math.max(1, Math.ceil(nb / (mob ? 4 : 8))), xl = [];
+  for (let k = 0; k < nb; k += every) xl.push([X(k), `${new Date(bk[k].a).getDate()}. ${new Date(bk[k].a).getMonth() + 1}.`]);
+  const P = (r, k) => `${X(k).toFixed(1)},${Y(r.series[k]).toFixed(1)}`;
+  const body = rows.map(r => { const done = live ? nb - 1 : nb;
+    return `<polyline points="${r.series.slice(0, done).map((_, k) => P(r, k)).join(' ')}" fill="none" stroke="${r.e.col}" stroke-width="2.4" stroke-linejoin="round"/>`
+      + (live && nb > 1 ? `<polyline points="${P(r, nb - 2)} ${P(r, nb - 1)}" fill="none" stroke="${r.e.col}" stroke-width="2" stroke-dasharray="4 4" opacity=".8"/>` : '')
+      + (nb <= 45 ? r.series.map((v, k) => `<circle cx="${X(k).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${live && k === nb - 1 ? 3.2 : 2.3}" fill="${live && k === nb - 1 ? 'var(--bg)' : r.e.col}" stroke="${r.e.col}" stroke-width="1.4"/>`).join('') : '')
+      + `<text x="${Math.min(W - R - 2, X(nb - 1) + 3).toFixed(1)}" y="${(Y(r.series[nb - 1]) - 5).toFixed(1)}" font-size="13" font-weight="900" fill="${r.e.col}" text-anchor="end">${CD_NUM[r.i]}</text>`; }).join('');
+  const svg = `<svg class="cdsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${cdAxes(W, H, L, R, T, B, v1, log, xl)}${body}<line class="cdguide" y1="${T}" y2="${H - B}" stroke="currentColor" opacity=".4" stroke-dasharray="3 3" style="display:none"/></svg>`;
+  const avImg = e => { const u = chAvatar(e.chId); return u ? `<img class="ttav" src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : '<span></span>'; };
+  CD_ST = {W, L, R, tip:x => { const k = Math.max(0, Math.min(nb - 1, Math.floor((x - L) / bw))), dd = new Date(bk[k].a), mx = Math.max(1, ...rows.map(r => r.series[k]));
+    return {gx:X(k), html:`<div class="tth"><span>${DOW[dd.getDay()]} ${dd.getDate()}. ${dd.getMonth() + 1}.${live && k === nb - 1 ? ' (zatím)' : ''}</span><span class="ch">${sum ? 'součet od začátku' : 'za den'}</span></div>`
+      + rows.slice().sort((p, q) => q.series[k] - p.series[k]).map(r => `<div class="ttr ttv">${avImg(r.e)}<span>${CD_NUM[r.i]} ${esc(r.e.name)}</span><b>≈ ${n(r.series[k])}</b><u><s style="width:${Math.max(2, r.series[k] / mx * 100).toFixed(1)}%;background:${r.e.col}"></s></u></div>`).join('')}; }};
+  const cols = r => [r.subs, r.tot, r.perDay, r.typ, r.upl.length, r.best ? r.best.views || 0 : null];
+  const best = rows.length > 1 ? [0, 1, 2, 3, 4, 5].map(c => { const v = rows.map(r => cols(r)[c]).filter(x => x != null); return v.length > 1 ? Math.max(...v) : null; }) : [];
+  const days = Math.round((b - a) / D);
+  const tab = `<div class="cdtabw"><table class="cdtab"><tr><th class="cdvh">Kanál</th><th>Odběry</th><th title="Odhad z videí, která stránka měří (${SL[src]})">≈ Zhl. za ${days} dní</th><th>≈ za den</th><th title="Medián zhlédnutí ${src === 'short' ? 'shorts' : 'videí'} za poslední 4 měsíce (starších 7 dní)">Typické ${src === 'short' ? 'short' : 'video'}</th><th>Vydal</th><th>Nejlepší vydané</th></tr>
+    ${rows.map(r => { const cv = cols(r), u = chAvatar(r.e.chId);
+      return `<tr style="--cc:${r.e.col}"><td><div class="cdvid cdch"><button data-cdc="${esc(r.e.chId)}" title="Statistiky kanálu"><span class="kav cdav" data-chav="${esc(r.e.chId)}">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : `<i>${esc((r.e.name.trim()[0] || '?').toUpperCase())}</i>`}</span></button><span><span class="cdt">${CD_NUM[r.i]} ${esc(r.e.name || 'kanál')}</span><span class="ch">${r.saved ? '💾 uložené statistiky' : 'jen videa, která stránka zná'}</span></span></div></td>
+        ${cv.map((v, k) => `<td class="${v != null && best[k] != null && v === best[k] ? 'best' : ''}">${v == null ? '–' : k === 1 || k === 2 ? (r.measured ? '≈ ' + n(v) : '–') : n(v)}${k === 5 && r.best ? `<button class="cdbest" data-cdv="${esc(r.best.id)}" title="${esc(r.best.t)}"><img src="https://i.ytimg.com/vi/${esc(r.best.id)}/mqdefault.jpg" alt="" loading="lazy"></button>` : ''}</td>`).join('')}</tr>`; }).join('')}</table></div>`;
+  rows.forEach(r => { if (r.best) CD_IT.set(r.best.id, r.best); });
+  const unm = rows.filter(r => !r.measured);
+  const ctl = `<div class="cdctl">${cdSeg('range', CMPD.range, [[7, '7 dní'], [14, '14 dní'], [28, '28 dní'], [44, 'Max']])}${cdSeg('metric', CMPD.metric, [['day', '👁 Za den'], ['sum', '📈 Součet', 'Kolik zhlédnutí nasbíral od začátku období']])}
+    ${cdSeg('src', src, [['video', '🎬 z videí'], ['short', '📱 ze shorts'], ['all', 'ze všeho']])}${rows.length > 1 ? `<button class="cmplog${log ? ' on' : ''}" data-cdclog title="Logaritmická osa: malý i velký kanál je vidět najednou">📏 ${log ? 'Log. osa' : 'Normální osa'}</button>` : ''}</div>`;
+  const note = (CMPD.msg ? `<div class="ch cdnote">${esc(CMPD.msg)}</div>` : '')
+    + (unm.length ? `<div class="ch cdnote">${unm.map(r => CD_NUM[r.i]).join(' ')} – u ${unm.length === 1 ? 'tohohle kanálu' : 'těchhle kanálů'} stránka v tom období neměřila žádná videa ${SL[src]}, zhlédnutí za den nejdou spočítat.</div>` : '')
+    + (rows.length < 2 ? '<div class="ch cdnote">Přidej další kanál tlačítkem ⚖️ v 📺 YouTube kanály nebo v panelu kanálu.</div>' : '')
+    + `<div class="ch cdnote">≈ zhlédnutí ${SL[src]} odhadnutá z videí, která stránka měří (zhruba mladší 30 dní)${live ? ' · čárkovaně = dnes zatím' : ''}.</div>`;
+  return ctl + note + svg + tab;
+}
+let CD_RT = 0; const CD_TRQ = new Set();
+function cdRender() {
+  let el = document.getElementById('cmpdock');
+  const nv = CMPD.v.length, nc = CMPD.c.length;
+  if (!nv && !nc) { cdTipHide(); el?.remove(); document.body.classList.remove('hasdock'); CMPD.open = false; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'cmpdock'; document.body.append(el); }
+  if (CMPD.tab === 'v' && !nv) CMPD.tab = 'c'; if (CMPD.tab === 'c' && !nc) CMPD.tab = 'v';
+  const tv = CMPD.tab === 'v', sc = el.querySelector('.cdbody')?.scrollTop || 0;
+  const tabs = nv && nc ? `<span class="seg cdtabs"><button data-cdtab="v" class="${tv ? 'on' : ''}">🎬 Videa ${nv}</button><button data-cdtab="c" class="${tv ? '' : 'on'}">📺 Kanály ${nc}</button></span>` : `<b class="cdtitle">⚖️ ${tv ? 'Videa' : 'Kanály'}</b>`;
+  const chips = tv ? CMPD.v.map((e, i) => `<span class="cdchip" style="--cc:${e.col}"><button data-cdv="${esc(e.id)}" title="${esc(trT(e.x.t))} – klik = velký graf"><img src="https://i.ytimg.com/vi/${esc(e.id)}/mqdefault.jpg" alt=""><b>${CD_NUM[i]}</b></button><button class="cddel" data-cddel="${esc(e.id)}" title="Odebrat z porovnání">✖</button></span>`).join('')
+    : CMPD.c.map((e, i) => { const u = chAvatar(e.chId); return `<span class="cdchip cdchipc" style="--cc:${e.col}"><button data-cdc="${esc(e.chId)}" title="${esc(e.name)} – klik = statistiky kanálu"><span class="kav cdav" data-chav="${esc(e.chId)}">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : `<i>${esc((e.name.trim()[0] || '?').toUpperCase())}</i>`}</span><b>${CD_NUM[i]}</b><span class="cdn">${esc(e.name || 'kanál')}</span></button><button class="cddel" data-cddelc="${esc(e.chId)}" title="Odebrat z porovnání">✖</button></span>`; }).join('');
+  const hint = (tv ? nv : nc) < 2 ? `<span class="ch cdhint">${tv ? '+ vyber další video ⚖️ na kartě' : '+ vyber další kanál ⚖️ v 📺 YouTube kanály'}</span>` : '';
+  el.className = 'cmpdock' + (CMPD.open ? ' open' : '');
+  el.innerHTML = `<div class="cdbar">${tabs}<div class="cdchips">${chips}${hint}</div><button class="cdopen" data-cdopen>${CMPD.open ? '▾ Schovat graf' : '📈 Ukázat grafy'}</button><button class="cdx" data-cdclear title="Zrušit celý výběr ${tv ? 'videí' : 'kanálů'}">✖</button></div>${CMPD.open ? '<div class="cdbody"></div>' : ''}`;
+  CD_ST = null; cdTipHide();
+  if (CMPD.open) { const body = el.querySelector('.cdbody'); body.innerHTML = tv ? cdVideoBody(body) : cdChanBody(body); body.scrollTop = sc; cdHook(body);
+    if (S.trAuto && tv) { const todo = [...new Set(CMPD.v.map(e => e.x.t).filter(t => !TR[t] && !CD_TRQ.has(t)))]; todo.forEach(t => CD_TRQ.add(t)); // (každý název jen jednou – žádná smyčka)
+      if (todo.length) translate(todo).then(() => { if (CMPD.open && CMPD.tab === 'v') cdRender(); }).catch(() => {}); } }
+  if (!tv) { fetchAvatars(CMPD.c.map(e => e.chId)); if (CMPD.open) cdLoadCh(); }
+  document.body.classList.add('hasdock'); document.documentElement.style.setProperty('--dockh', el.offsetHeight + 'px');
+}
+// najetí myší / ťuk na graf: svislá čára + bublina s každým videem / kanálem (jako ve Výrobě)
+function cdHook(body) {
+  const svg = body.querySelector('svg.cdsvg'); if (!svg || !CD_ST) return;
+  const st = CD_ST, guide = svg.querySelector('.cdguide');
+  const move = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * st.W;
+    if (x < st.L - 6 || x > st.W - st.R + 6) { cdTipHide(); return; }
+    const o = st.tip(Math.min(st.W - st.R, Math.max(st.L, x))); if (!o) { cdTipHide(); return; }
+    guide.setAttribute('x1', o.gx); guide.setAttribute('x2', o.gx); guide.style.display = '';
+    cdTip(o.html, e.clientX, e.clientY, e.pointerType !== 'mouse');
+  };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
+  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') cdTipHide(); });
+  body.addEventListener('scroll', cdTipHide, {passive:true});
+}
+// klik: ⚖️ kdekoli (capture → odkaz na YouTube v miniatuře se neotevře, panel kanálu nic nedělá) + ovládání lišty
+document.addEventListener('click', e => {
+  if (CD_TIPON && !e.target.closest?.('svg.cdsvg')) cdTipHide();
+  const s = e.target.closest?.('[data-cmpsel]'); if (s) { e.preventDefault(); e.stopPropagation(); cdToggleV(s.dataset.cmpsel); return; }
+  const c = e.target.closest?.('[data-cmpch]'); if (c) { e.preventDefault(); e.stopPropagation(); cdToggleC(c.dataset.cmpch, c.dataset.chname); return; }
+  const b = e.target.closest?.('#cmpdock button'); if (!b) return;
+  if (b.dataset.cdtab) { CMPD.tab = b.dataset.cdtab; cdSave(); }
+  else if (b.hasAttribute('data-cdopen')) CMPD.open = !CMPD.open;
+  else if (b.hasAttribute('data-cdclear')) { if (CMPD.tab === 'v') CMPD.v = []; else CMPD.c = []; cdSave(); cdMark(); }
+  else if (b.dataset.cddel) { cdToggleV(b.dataset.cddel); return; }
+  else if (b.dataset.cddelc) { cdToggleC(b.dataset.cddelc); return; }
+  // otevřít velký graf videa / statistiky kanálu → graf v liště se schová, ať má okno celou výšku (lišta s výběrem zůstane)
+  else if (b.dataset.cdv) { const x = cdItem(b.dataset.cdv) || cdEntry(b.dataset.cdv)?.x; if (x) { CMPD.open = false; cdRender(); showHistory(x); } return; }
+  else if (b.dataset.cdc) { const x = CMPD.c.find(k => k.chId === b.dataset.cdc); if (x) { CMPD.open = false; cdRender(); showChannel({chId:x.chId, ch:x.name, c:C(S.country), subs:null}); } return; }
+  else if (b.dataset.cdset) { const [k, v] = b.dataset.cdset.split(':'); CMPD[k] = k === 'range' ? +v : v; }
+  else if (b.hasAttribute('data-cdlog')) CMPD.log = !b.classList.contains('on');
+  else if (b.hasAttribute('data-cdclog')) CMPD.clog = !b.classList.contains('on');
+  else return;
+  cdRender();
+}, true);
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-cmpch]')) { e.preventDefault(); e.target.click(); } });
+addEventListener('resize', () => { clearTimeout(CD_RT); CD_RT = setTimeout(() => { if (document.getElementById('cmpdock')) cdRender(); }, 200); });
+setTimeout(cdRender, 0); // výběr z minula (lišta zavřená)
 function card(it, i, showCountry) {
   CARD_ITEMS.set(it.id, it);
   const tags = [];
@@ -5398,8 +5865,9 @@ function card(it, i, showCountry) {
   }
   const ai = aiBadge(it); if (ai) tags.unshift(ai);
   if (it._rk) tags.unshift(`<span class="tag hot" title="Víc zhlédnutí než každé z posledních ${it._rk.total - 1} dalších Brawl videí kanálu">🏅 1/${it._rk.total} kanálu · ${it._rk.x >= 10 ? Math.round(it._rk.x) : it._rk.x.toFixed(1).replace('.', ',')}× víc než obvykle</span>`);
-  return `<article class="card" data-id="${esc(it.id)}">
-    <a class="thumb" href="${ytUrl(it.id)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(thumb(it))}" alt=""><span class="rank">#${i + 1}</span><span class="dur">${dur(it.dur)}</span><button class="star ${STARS[it.id] ? 'on' : ''}" data-star title="${STARS[it.id] ? 'Uložené – kolekce, nebo odebrat' : 'Uložit do ⭐ Uložené'}">${STARS[it.id] ? '★' : '☆'}</button>${isOwner() ? '<button class="tocal" data-tocal title="Přidat do 🗓️ kalendáře">🗓️</button>' : ''}</a>
+  const ce = cdEntry(it.id); // ⚖️ (8/12) vybrané do porovnání dole → barevný rámeček a číslo
+  return `<article class="card${ce ? ' cmpon' : ''}" data-id="${esc(it.id)}"${ce ? ` style="--cc:${ce.col}"` : ''}>
+    <a class="thumb" href="${ytUrl(it.id)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(thumb(it))}" alt=""><span class="rank">#${i + 1}</span><span class="dur">${dur(it.dur)}</span>${cdSelBtn(it.id)}<button class="star ${STARS[it.id] ? 'on' : ''}" data-star title="${STARS[it.id] ? 'Uložené – kolekce, nebo odebrat' : 'Uložit do ⭐ Uložené'}">${STARS[it.id] ? '★' : '☆'}</button>${isOwner() ? '<button class="tocal" data-tocal title="Přidat do 🗓️ kalendáře">🗓️</button>' : ''}</a>
     <div class="body">
       <a class="title" href="${ytUrl(it.id)}" target="_blank" rel="noopener" title="${esc(it.t)}" data-orig="${esc(it.t)}" data-lang="${langOk(it, it.c) ? it.c.lang : 'auto'}">${esc(S.trAuto && TR[it.t] ? TR[it.t] : it.t)}</a>
       <div class="ch"><a class="chlink" href="https://www.youtube.com/channel/${esc(it.chId)}/videos" target="_blank" rel="noopener" title="Otevřít kanál na YouTube">${esc(it.ch)}</a> · <button class="subsbtn" data-chpanel title="Statistiky kanálu a úspěchy jeho videí s grafy">👥 ${n(it.subs)} odběr.</button></div>
@@ -5755,10 +6223,11 @@ async function diskNewer(k, ts) {
   } catch { return true; }
 }
 // 🔄 viditelná poznámka nad seznamem videí (dřív jen v nenápadném řádku nahoře – vypadalo to, že se 20 s nic neděje)
-function loadNote(t) { // (nad #main, ať ji překreslení seznamu nesmaže)
+function loadNote(t, quiet) { // (nad #main, ať ji překreslení seznamu nesmaže); quiet = malý štítek dole – seznam už je vidět
   let el = document.querySelector('#loadNote');
   if (!t) { el?.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'loadNote'; el.className = 'loadnote'; $('#main').before(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'loadNote'; $('#main').before(el); }
+  el.className = 'loadnote' + (quiet ? ' quiet' : '');
   el.textContent = t;
 }
 async function showCountry(force) {
@@ -5780,6 +6249,9 @@ async function showCountryInner(force) {
   // (PC, mobil, grafik), vezmu jeho data a nestahuju nic. Malé náhodné zpoždění, ať dvě zařízení nezačnou v tu samou vteřinu.
   // uložená data ukázat HNED (kontrola Disku a obnova doběhnou na pozadí a pak se překreslí)
   if (set) renderMain();
+  // ⚡ (8/12) seznam je vidět → obnova jde potichu na pozadí (malý štítek dole místo velkého blikajícího „Načítám“)
+  // a nová čísla se pak vymění bez skoku stránky
+  const shown = !!set, redraw = () => { if (token !== S.loadToken) return; if (shown) calmRerender(); else renderMain(); };
   // Kdy obnovit: chybí data / ruční ⟳ / u automatiky jen když doběhl SPOLEČNÝ odpočet (otevření záložky samo nic nestahuje)
   const due = Date.now() >= nextDue();
   // otevřený stát/období, které je starší než interval (třeba angličtina naposledy ráno), se obnoví HNED – levně, bez hledání;
@@ -5787,13 +6259,13 @@ async function showCountryInner(force) {
   const stale = () => Date.now() - set.ts >= S.interval * 60e3;
   const needs = () => force || !set || (p === 'all' ? Date.now() - set.ts >= maxAge : S.auto ? (due || stale()) && Date.now() - set.ts >= 5 * 60e3 : Date.now() - set.ts >= maxAge);
   // hned po kliknutí vidět, že se něco děje (kontrola Disku / značka „načítám já“ trvají pár vteřin)
-  if (S.key && (needs() || ((p === 'day' || p === 'week') && newestDue(c)))) loadNote(`🔄 Obnovuji ${c.name} – ${PERIODS[p].label}…`);
+  if (S.key && (needs() || ((p === 'day' || p === 'week') && newestDue(c)))) loadNote(shown ? `🔄 aktualizuji ${c.name}…` : `🔄 Obnovuji ${c.name} – ${PERIODS[p].label}…`, shown);
   // (i před hledáním „nejnovějších“ – to mohl před chvílí udělat mobil)
-  // ⚡ dřív se tu stahovalo CELÉ sdílení z Disku (25 dotazů, ~8 s) a před hledáním znovu (~5 s) – a nic nebylo vidět.
-  // Teď jeden rychlý dotaz: je soubor TOHOHLE státu/období na Disku novější než naše data? Jen pak stáhnout.
+  // ⚡ dřív se tu stahovalo CELÉ sdílení z Disku (po pár hodinách i ~100 MB bodů grafů → 10 s a víc) a nic nebylo vidět.
+  // Teď jeden rychlý dotaz: je soubor TOHOHLE státu/období na Disku novější než naše data? Jen pak stáhnout – jen ten.
   if (!force && set && (needs() || ((p === 'day' || p === 'week') && newestDue(c))) && REMOTE === DRIVE_BACKEND && Date.now() - (SYNC.last || 0) > 20e3) {
-    loadNote('🔄 Kontroluji, jestli jiné zařízení nemá novější data…');
-    if (await diskNewer(ckey(c.id, p), set.ts)) { await pullShared().catch(() => {}); set = getSet(c.id, p); }
+    loadNote(`☁️ kontroluji Disk – ${c.name}…`, true);
+    if (await diskNewer(ckey(c.id, p), set.ts) && await pullKeys([ckey(c.id, p)]).catch(() => false)) { set = getSet(c.id, p); redraw(); }
     if (token !== S.loadToken) return;
   }
   if (!S.key) { renderMain(); return; } // 👀 bez klíče jen data z Disku – stahují ostatní
@@ -5802,8 +6274,8 @@ async function showCountryInner(force) {
   // jiné zařízení (třeba mobil před 10 s na pomalém internetu), nehledat a počkat na jeho data
   const willSearch = () => (needs() && costFor(c, p, true) > 0) || ((p === 'day' || p === 'week') && newestDue(c) && searchLeft());
   if (REMOTE === DRIVE_BACKEND && willSearch()) {
-    // (znovu jen ten jeden soubor – celé stažení před chvílí proběhlo, nebo nebylo potřeba)
-    if (await diskNewer(ckey(c.id, p), set?.ts || 0)) { if (await syncPull(true).catch(() => false)) reloadMemory(); }
+    // (znovu jen ten jeden stát/období + značky „načítám já“ a počítadla hledání – ne celý Disk)
+    if (await pullKeys([ckey(c.id, p), 'bt_busy', 'bt_qs']).catch(() => false)) redraw();
     set = getSet(c.id, p);
     if (token !== S.loadToken) return;
     if (willSearch() && !await claimSearch(c.id)) {
@@ -5813,8 +6285,8 @@ async function showCountryInner(force) {
     }
   }
   if (needs()) {
-    status(`Načítám ${c.name} – ${PERIODS[p].label}…`);
-    loadNote(`⏳ Načítám nová videa – ${c.name}, ${PERIODS[p].label}…`);
+    if (!shown) status(`Načítám ${c.name} – ${PERIODS[p].label}…`);
+    loadNote(shown ? `🔄 aktualizuji ${c.name} – ${PERIODS[p].label}…` : `⏳ Načítám nová videa – ${c.name}, ${PERIODS[p].label}…`, shown);
     try { set = await ensureSet(c, p, true, !force, true); status(''); }
     catch (e) { status(e.message, true); failed = true; }
     // čerstvá data hned na Disk (ne až za 10 s), ať je ostatní zařízení vidí a nestahují totéž
@@ -5839,7 +6311,7 @@ async function showCountryInner(force) {
   loadNote('');
   if (token !== S.loadToken) return;
   S.nextAuto = (set && !failed ? set.ts : Date.now()) + S.interval * 60e3;
-  renderMain();
+  redraw();
   // 🔭 jednou denně na stát objevit malé kanály (na pozadí, po vykreslení)
   if (!failed && set && p !== 'all' && S.discover && discoverDue(c)) setTimeout(() => { if (S.country === c.id) discover(c); }, 1500);
 }
@@ -6524,7 +6996,7 @@ function renderChannels() {
         <span class="ch">${r.subs ? n(r.subs) + ' odběr. · ' : ''}naposledy ${ago((now - r.last) / 3600e3)}</span>
         <span class="kstats"><span><b>${r.v30.length}</b> ${pl(r.v30.length, ['video', 'videa', 'videí'])} za měsíc</span>${r.typ ? `<span>typicky <b>${n(r.typ)}</b></span>` : ''}${S.kanSort === 'best' && r.v30.length ? `<span>hit <b>${n(r.best.views)}</b></span>` : ''}</span>
         <span class="kbar"><i style="width:${Math.max(1, Math.min(100, barKey(r) / top * 100)).toFixed(1)}%"></i></span></span>
-      <span class="kval" title="Zhlédnutí kanálu za posledních 30 dní – videa vydaná za tu dobu celá, u starších videí jen přírůstek (pokud je stránka měřila)"><b>${n(r.m30)}</b><span class="ch">zhl. za měsíc</span></span></button>`;
+      <span class="kval" title="Zhlédnutí kanálu za posledních 30 dní – videa vydaná za tu dobu celá, u starších videí jen přírůstek (pokud je stránka měřila)"><b>${n(r.m30)}</b><span class="ch">zhl. za měsíc</span></span>${cdChBtn(r.chId, r.name)}</button>`;
   $('#main').innerHTML = `<h2 class="kanh">📺 YouTube kanály – ${esc(c.name)} <span class="ch">${rows.length} Brawl ${rows.length === 1 ? 'youtuber' : rows.length > 1 && rows.length < 5 ? 'youtubeři' : 'youtuberů'}${q ? ' (hledání)' : ''}</span></h2>
     ${rows.length ? `<div class="kanlist">${rows.slice(0, KAN_LIM).map(row).join('')}</div>${rows.length > KAN_LIM ? `<div class="row"><button data-kanmore>Ukázat další (${rows.length - KAN_LIM})</button></div>` : ''}`
       : `<div class="empty">${q ? 'Žádný kanál s tímhle jménem.' : 'Zatím žádná data – načti pro tenhle stát Novinky, Týden nebo Měsíc.'}</div>`}`;
@@ -6618,6 +7090,7 @@ document.addEventListener('click', e => {
   renderHub();
 });
 document.addEventListener('click', e => {
+  if (e.target.closest?.('[data-cmpch]')) return; // ⚖️ u kanálu = jen vybrat do porovnání, ne otevřít
   const b = e.target.closest?.('[data-kan], [data-kanmore]'); if (!b) return;
   if (b.hasAttribute('data-kanmore')) { KAN_LIM += 100; renderChannels(); return; }
   const c = C(S.country), it = [...TIME_PERIODS.flatMap(p => getSet(c.id, p)?.items || []), ...(getArchive(c.id)?.items || [])].find(x => x.chId === b.dataset.kan);
@@ -7147,7 +7620,8 @@ async function bgWarm() {
       if (!set || Date.now() - set.ts < S.interval * 60e3 || busyElsewhere(c.id)) continue; // čerstvé / nikdy nenačtené (to stojí hledání) / načítá jiné zařízení
       bgNote(`🔄 na pozadí: ${c.name} – ${PERIODS[p].label} (${++hotovo})`);
       try {
-        if (await diskNewer(ckey(c.id, p), set.ts)) { await pullShared().catch(() => {}); set = getSet(c.id, p); if (Date.now() - set.ts < S.interval * 60e3) continue; }
+        // (jen soubor tohohle státu, ne celý Disk – to by čekalo i na body grafů)
+        if (await diskNewer(ckey(c.id, p), set.ts)) { await pullKeys([ckey(c.id, p)]).catch(() => {}); set = getSet(c.id, p); if (Date.now() - set.ts < S.interval * 60e3) continue; }
         if (dotazyDnes() > QUERY_MAX * 0.6) break; // šetřit kvótu na tvoje kliknutí
         const nove = await refreshLight(c, p, set, false);
         // ukládání po krocích s chvilkou pro prohlížeč mezi nimi (každý krok = velký seznam)
