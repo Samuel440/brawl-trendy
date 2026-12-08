@@ -84,7 +84,7 @@ def upozorni(titulek: str, text: str = "", priorita: int = 4, tagy=None):
     threading.Thread(target=_posli, daemon=True).start()
 
 
-JMENA = {"edit": "✂️ AUTO EDIT", "dabing": "🎙️ DABING", "render": "🎬 RENDER"}
+JMENA = {"edit": "✂️ AUTO EDIT", "dabing": "🎙️ DABING", "render": "🎬 RENDER", "kontrola": "🔎 KONTROLA VIDEÍ"}
 
 # 📊 (27/11) ŽIVÉ oznámení na mobilu: jedno TICHÉ oznámení (ntfy, priorita 2 = bez zvuku a vibrace) s pruhy průběhu,
 # které se průběžně PŘEPISUJE (ntfy „sequence_id“) – dabing má pruh pro každý jazyk, auto edit celkový pruh a krok.
