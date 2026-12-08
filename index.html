@@ -132,6 +132,19 @@ nav button.costly{background:transparent;color:var(--muted);border-color:transpa
 .kvhead{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px}
 .kvq{font-size:13px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;cursor:help}
 .vh-jaz i.kvc{background:var(--hot);color:#fff}
+/* 🖼️ obrázek přesně jak vypadá (klik = velký) + ✅ návrhy správného obrázku (průhledné PNG na šachovnici) */
+.kvimg{padding:0;border:0;background:none;cursor:zoom-in;flex:none;line-height:0}
+.kvb .kvchess img,.kvvimg img{background:repeating-conic-gradient(#d9d9de 0 25%,#fff 0 50%) 0 0/16px 16px}
+.kvnav{margin-top:6px}.kvnavt{font-size:12px;font-weight:700;color:var(--ok)}.kvnavx{font-size:12px;color:var(--muted)}
+.kvnavl{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.kvnavi{display:flex;flex-direction:column;align-items:center;gap:4px}
+.kvnavi .kvimg img{width:84px;height:84px;object-fit:contain;border-radius:6px}
+.kvdl{font-size:12px;padding:2px 8px}
+.kvview{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.kvvbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;max-width:min(96vw,900px);max-height:94vh;display:flex;flex-direction:column;gap:8px}
+.kvvhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.kvvimg{display:flex;justify-content:center;align-items:center;min-height:120px;overflow:auto}
+.kvvimg img{max-width:100%;max-height:80vh;object-fit:contain;border-radius:6px}
 .kvvids,.kvkats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
 .kvvids button.on,.kvkats button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .kvsum{font-size:13px;color:var(--muted);margin:6px 0 8px}
@@ -1189,7 +1202,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-08.204';
+const APP_VERSION = '2026-12-08.205';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -7566,6 +7579,34 @@ function vyrNahled() {
 const KV_URO = {CHYBA:'var(--hot)', ZKONTROLUJ:'#f5a524', 'MOŽNÁ':'#c9a227', OK:'var(--ok)', INFO:'var(--muted)'};
 const kvDone = () => { try { return JSON.parse(localStorage.getItem('bt_kvok') || '{}'); } catch { return {}; } };
 const kvKey = (v, n) => [v.nazev, n.tc || n.cas, n.druh, n.ukazano].join('|');
+// 🖼️ (8/12 Samko: „aby to šlo vidět v náhledu obrázky přesně jak vypadají“ + „navrhuje opravný, který mohu hned stáhnout,
+// … průhledný png“) velký obrázek / návrh = samostatný soubor v podsložce Disku „kontrola_obrazky“ (PC ho tam dá);
+// stáhne se až po kliknutí, v paměti zůstane (KVF).
+const KVF = {};
+async function kvSoubor(jm) {
+  if (KVF[jm]) return KVF[jm];
+  return KVF[jm] = (async () => {
+    if (REMOTE !== DRIVE_BACKEND || !DRIVE.folder) throw new Error('Připoj Google Disk');
+    VYR.kvDir ||= (await dList(`'${DRIVE.folder}' in parents and name='kontrola_obrazky' and mimeType='application/vnd.google-apps.folder' and trashed=false`))[0]?.id;
+    if (!VYR.kvDir) throw new Error('složka kontrola_obrazky na Disku ještě není');
+    const f = (await dList(`'${VYR.kvDir}' in parents and name='${jm.replace(/'/g, '')}' and trashed=false`))[0];
+    if (!f) throw new Error('soubor se na Disk ještě nenahrál – zkus za chvíli');
+    const r = await dGet(f.id); if (!r.ok) throw new Error('Disk: ' + r.status);
+    return URL.createObjectURL(await r.blob());
+  })().catch(e => { delete KVF[jm]; throw e; });
+}
+function kvViewer(jm, tit) {
+  document.querySelector('.kvview')?.remove();
+  const ov = document.createElement('div'); ov.className = 'kvview';
+  ov.innerHTML = `<div class="kvvbox"><div class="kvvhead"><b>${esc(tit || '')}</b><button type="button" data-kvclose title="Zavřít (Esc)">✖</button></div><div class="kvvimg"><span class="ch">⏳ Načítám z Disku…</span></div></div>`;
+  const zavri = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = e => { if (e.key === 'Escape') zavri(); };
+  ov.addEventListener('click', e => { e.stopPropagation(); if (e.target === ov || e.target.closest('[data-kvclose]')) zavri(); });
+  document.addEventListener('keydown', esc_);
+  document.body.appendChild(ov);
+  kvSoubor(jm).then(u => { const b = ov.querySelector('.kvvimg'); if (b) b.innerHTML = `<img src="${u}" alt="">`; },
+    e => { const b = ov.querySelector('.kvvimg'); if (b) b.innerHTML = `<span class="ch">⚠ ${esc(e.message)}</span>`; });
+}
 // (8/12 večer) Je to KARTA programu ve Výrobě (vedle AUTO EDITU / DABINGU): během kontroly kroky + nálezy přibývají
 // živě, hotová zůstává nahoře 7 dní / do ✖. Výsledky = VYR.kv (vyroba_kontrola-vysledky.json).
 const kvVideo = (K, d) => { const ui = VYR.ui.kv ||= {vid:null, kat:''};
@@ -7585,7 +7626,10 @@ function vyrKontrola(d) {
       <span class="kvs" style="color:${KV_URO[n.uroven] || 'var(--muted)'}" title="${esc(n.uroven)}">${n.sance != null ? n.sance + ' %' : 'ℹ️'}</span>
       <button type="button" class="kvtc" data-kvtc="${esc(n.tc || n.cas)}" title="Zkopírovat čas timeline (${esc(n.cas)} od začátku)">${esc(n.tc || n.cas)}</button>
       <span class="kvk">${esc(n.kat)}</span>
-      <div class="kvb">${n.nahled ? `<img src="${n.nahled}" alt="" loading="lazy">` : ''}<div><b>${esc(n.ukazano)}</b><div>${esc(n.popis)}</div>${n.rec ? `<div class="kvr">🗣️ ${esc(n.rec)}</div>` : ''}</div></div>
+      <div class="kvb">${n.nahled ? (n.velky ? `<button type="button" class="kvimg" data-kvbig="${esc(n.velky)}" data-kvtit="${esc(n.ukazano)}" title="Ukázat velký – přesně jak vypadá"><img src="${n.nahled}" alt="" loading="lazy"></button>` : `<img src="${n.nahled}" alt="" loading="lazy">`) : ''}<div><b>${esc(n.ukazano)}</b><div>${esc(n.popis)}</div>${n.rec ? `<div class="kvr">🗣️ ${esc(n.rec)}</div>` : ''}
+        ${n.navrhy?.length ? `<div class="kvnav"><span class="kvnavt">✅ Návrh: ${esc(n.melo || '')}</span><div class="kvnavl">${n.navrhy.map(x => `<div class="kvnavi">
+          <button type="button" class="kvimg kvchess" data-kvbig="${esc(x.soubor)}" data-kvtit="${esc(x.jmeno)}" title="${esc(x.jak || '')}${x.w ? ` · ${x.w}×${x.h}` : ''}"><img src="${x.nahled}" alt=""></button>
+          <button type="button" class="kvdl" data-kvdl="${esc(x.soubor)}" data-kvname="${esc(x.jmeno)}" title="Stáhnout průhledné PNG${x.w ? ` (${x.w}×${x.h})` : ''}">⬇ PNG</button></div>`).join('')}</div></div>` : n.navrh_proc ? `<div class="kvnav"><span class="kvnavx" title="${esc(n.navrh_proc)}">🔍 Návrh „${esc(n.melo || '')}“ – nic čistého nenašel</span></div>` : ''}</div></div>
       <button type="button" class="kvchk" data-kvok="${i}" title="Prošel jsem">${ok ? '✔' : '○'}</button></div>`; };
   return `<div class="kvwrap"><div class="kvhead">Nálezy <span class="kvq" title="${esc(otaz)}">?</span>${v.bezi ? ' <span class="tag hot vyrpulse">přibývají</span>' : ''}</div>
     ${K.videa.length > 1 ? `<div class="kvvids">${K.videa.map((x, i) => `<button type="button" data-kvvid="${i}" class="${x === v ? 'on' : ''}">${esc(x.nazev)} <b style="color:var(--hot)">${x.pocty?.CHYBA || 0}</b></button>`).join('')}</div>` : ''}
@@ -7776,6 +7820,15 @@ document.addEventListener('click', e => {
   // 🔎 kontrola videí: video, kategorie, zkopírovat čas timeline, ○/✔ prošel jsem
   if (b.dataset.kvvid !== undefined) { (VYR.ui.kv ||= {}).vid = +b.dataset.kvvid; VYR.ui.kv.kat = ''; renderVyroba(); return; }
   if (b.dataset.kvkat !== undefined) { (VYR.ui.kv ||= {}).kat = b.dataset.kvkat; renderVyroba(); return; }
+  if (b.dataset.kvbig) { kvViewer(b.dataset.kvbig, b.dataset.kvtit); return; }
+  if (b.dataset.kvdl) { // ⬇ návrh obrázku jako průhledné PNG
+    const old = b.textContent; b.textContent = '⏳'; b.disabled = true;
+    kvSoubor(b.dataset.kvdl).then(u => { const a = document.createElement('a'); a.href = u; a.download = b.dataset.kvname || 'navrh.png';
+      document.body.appendChild(a); a.click(); a.remove(); b.textContent = '✔ staženo'; },
+      e => { b.textContent = old; status('Návrh nejde stáhnout: ' + e.message, true); })
+      .finally(() => { b.disabled = false; setTimeout(() => { if (b.textContent === '✔ staženo') b.textContent = old; }, 2500); });
+    return;
+  }
   if (b.dataset.kvtc) { const t = b.dataset.kvtc, old = b.textContent; navigator.clipboard?.writeText(t).then(() => { b.textContent = '✔ zkopírováno'; setTimeout(() => { b.textContent = old; }, 1200); }, () => status('Zkopíruj čas ručně: ' + t, true)); return; }
   if (b.dataset.kvok !== undefined) {
     const K = VYR.kv, v = K?.videa?.length ? kvVideo(K, VYR.d.kontrola) : null, n = VYR.ui.kvlist?.[+b.dataset.kvok]; if (!v || !n) return;
