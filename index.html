@@ -924,6 +924,8 @@ button.ct:hover{background:color-mix(in srgb,var(--panel) 85%,var(--accent) 15%)
 .histedit{position:absolute;top:10px;right:50px;width:32px;height:32px;border-radius:50%;padding:0}
 .histshare{position:absolute;top:10px;right:90px;width:32px;height:32px;border-radius:50%;padding:0}
 .histshare.solo{right:50px}
+.histidea{position:absolute;top:10px;right:130px;width:32px;height:32px;border-radius:50%;padding:0}
+.calview.calown h2{padding-right:124px}
 .calview h2{padding-right:124px}
 .calview h2{padding-right:84px}
 .calview h2{margin:0 40px 2px 0;font-size:clamp(20px,2.4vw,28px);line-height:1.2;text-wrap:balance}
@@ -1202,7 +1204,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-08.205';
+const APP_VERSION = '2026-12-09.206';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -3743,10 +3745,26 @@ function calPickScript(text) {
   });
   document.body.append(ov);
 }
+// 💡 (9/12) video z kalendáře zpátky mezi 💡 Uložené nápady – „jen zapsané“, nic naplánované: text nápadu = název
+// (1. řádek) + scénář. Ostatní (další názvy, zadání miniatury, inspirace, fotky, den) se uloží k nápadu do s.cal
+// a při 🗓️ návratu do kalendáře se zase doplní (i stejné id → poznámky grafika zůstanou u videa).
+function calToIdea(e) {
+  if (!isOwner()) return false;
+  const title = String(e.title || '').trim(), script = String(e.script || '').trim();
+  const cal = {id:e.id, date:e.date, alt:e.alt, thumb:e.thumb, inspo:e.inspo, photos:e.photos, checks:e.checks};
+  for (const [k, v] of Object.entries(cal)) if (!v || (Array.isArray(v) && !v.length)) delete cal[k];
+  ss(mixKey(), [{note:[title, script].filter(Boolean).join('\n'), at:Date.now(), cal}, ...ls(mixKey(), [])]);
+  const all = ls(calKey(), {});
+  if (all[e.id]) { delete all[e.id]; tomb(calKey(), e.id); ss(calKey(), all); calPushNow(); }
+  if (REMOTE === DRIVE_BACKEND) { clearTimeout(SYNC.timer); syncPush(); }
+  logEvent(`💡 přesunul z kalendáře do nápadů ${shortT(title || 'video')}`);
+  return true;
+}
 // 💡 nápad z míchače do kalendáře: nápad = NÁZEV videa (další řádky do scénáře), obě videa = 💡 inspirace
+// (nápad přesunutý z kalendáře: inspirace, zadání miniatury, další názvy a fotky se vrátí k videu)
 function calPickIdea(s) {
   const lines = String(s.note || '').trim().split('\n'), title = lines[0].trim(), rest = lines.slice(1).join('\n').trim();
-  const vids = [s.a?.id, s.b?.id].filter(Boolean);
+  const c = s.cal || {}, vids = [s.a?.id, s.b?.id, ...ytIds(c.inspo)].filter((v, i, a) => v && a.indexOf(v) === i);
   const t = new Date(); t.setHours(0, 0, 0, 0);
   const days = Array.from({length:21}, (_, i) => { const d = new Date(t); d.setDate(t.getDate() + i); return d; });
   const all = Object.values(ls(calKey(), {}));
@@ -3754,23 +3772,30 @@ function calPickIdea(s) {
   ov.innerHTML = `<div class="histbox pickbox"><button class="histx" title="Zavřít">✖</button>
     <h3>🗓️ Nápad do kalendáře</h3>
     <div class="calpickvid">${vids.map(v => `<img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="">`).join('')}<div><b>${esc(title || 'Nápad bez názvu')}</b>${rest ? `<div class="ch">${esc(rest)}</div>` : ''}</div></div>
-    <div class="ch">Vyber den – nápad bude název videa${vids.length ? ' a obě videa 💡 inspirace' : ''}. U videa, které už ten den máš, se jen doplní inspirace.</div>
+    <div class="ch">Vyber den – nápad bude název videa${vids.length ? ` a ${vids.length === 2 ? 'obě videa' : 'videa'} 💡 inspirace` : ''}. U videa, které už ten den máš, se jen doplní inspirace.${c.date ? ` <b>Dřív bylo naplánované na ${esc(c.date.split('-').reverse().slice(0, 2).map(Number).join('. '))}.</b>` : ''}</div>
     <div class="daypick">${days.map(d => { const iso = isoDay(d), list = all.filter(e => e.date === iso).sort((a, b) => calCreated(a) - calCreated(b));
       return `<div class="dayopt ${d.getDay() % 6 === 0 ? 'weekend' : ''}"><div class="dayh"><b>${DOW[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.</b>${iso === isoDay(t) ? ' <span class="tag hot">dnes</span>' : ''}</div>
         ${list.map(e => `<button data-cpto="${esc(e.id)}" title="Doplnit k tomuto videu">💡 ${esc(e.title || 'video')}</button>`).join('')}
         <button class="primary" data-cpnew="${iso}">＋ nové video</button></div>`; }).join('')}</div></div>`;
   const addInspo = e => { const have = ytIds(e.inspo); e.inspo = [e.inspo, ...vids.filter(v => !have.includes(v)).map(ytUrl)].filter(Boolean).join('\n'); };
+  // nápad přesunutý z kalendáře se vrací CELÝ → z nápadů zmizí (jinak by tam zůstal dvakrát); obyčejné nápady zůstávají
+  const back = () => { if (!s.cal) return; tomb(mixKey(), s.at); ss(mixKey(), ls(mixKey(), []).filter(x => x.at !== s.at)); if (S.period === 'star') renderMain(); };
   ov.addEventListener('click', ev => {
     const b = ev.target.closest('button');
     if (bgClick(ev, ov) || b?.classList.contains('histx')) return ov.remove();
     if (b?.dataset.cpto) {
       const e = ls(calKey(), {})[b.dataset.cpto]; if (!e) return;
       addInspo(e); if (!e.title) e.title = title; if (rest) e.script = [e.script, rest].filter(Boolean).join('\n\n');
-      calSave(e); ov.remove(); calEditor(e.id);
+      if (c.thumb && !e.thumb) e.thumb = c.thumb;
+      if (c.alt) e.alt = [e.alt, c.alt].filter(Boolean).join('\n');
+      if (c.photos?.length) e.photos = [...(e.photos || []), ...c.photos.filter(p => !(e.photos || []).some(x => x.f === p.f))];
+      calSave(e); back(); ov.remove(); calEditor(e.id);
     }
     if (b?.dataset.cpnew) {
-      const e = {id:'v' + Date.now().toString(36), date:b.dataset.cpnew, title, script:rest, thumb:'', inspo:''};
-      addInspo(e); calSave(e); logEvent(`📅 naplánoval ${shortT(title || 'nápad')} na ${e.date}`); ov.remove(); calEditor(e.id);
+      // stejné id jako dřív (když už v kalendáři není) → poznámky grafika k videu se zase ukážou
+      const id = c.id && !ls(calKey(), {})[c.id] ? c.id : 'v' + Date.now().toString(36);
+      const e = {id, date:b.dataset.cpnew, title, script:rest, thumb:c.thumb || '', inspo:'', ...(c.alt ? {alt:c.alt} : {}), ...(c.photos?.length ? {photos:c.photos} : {}), ...(c.checks ? {checks:true} : {})};
+      addInspo(e); calSave(e); back(); logEvent(`📅 naplánoval ${shortT(title || 'nápad')} na ${e.date}`); ov.remove(); calEditor(e.id);
     }
   });
   document.body.append(ov);
@@ -3852,10 +3877,10 @@ function calEditor(id, date, focusScript, edit = true) {
   // 👁 přehled je čistý: prázdné části (inspirace, miniatura, scénář, poznámky) se vůbec neukážou – všechno je v ✏️ úpravách
   const showInspo = own || ytIds(e.inspo).length, showThumb = own || e.thumb, showScript = own || e.script, showPhotos = own || photos().length;
   const showNotes = own || !admin || calNotes(e.id).length, noteAdd = own || !admin;
-  ov.innerHTML = `<div class="histbox calbox ${own ? '' : 'calview'}"><button class="histx" title="Zavřít">✖</button>${admin && !own ? '<button class="histedit" data-caledit2 title="Upravit">✏️</button>' : ''}${!own && all[e.id] ? `<button class="histshare${admin ? '' : ' solo'}" data-calshare title="Sdílet – zkopíruje odkaz přímo na tohle video (třeba pro grafika)">🔗</button>` : ''}
+  ov.innerHTML = `<div class="histbox calbox ${own ? '' : 'calview'}${admin && !own ? ' calown' : ''}"><button class="histx" title="Zavřít">✖</button>${admin && !own ? `<button class="histedit" data-caledit2 title="Upravit">✏️</button>${all[e.id] ? '<button class="histidea" data-calidea title="Přesunout do 💡 Uložených nápadů – z kalendáře zmizí, zůstane jen zapsaný nápad">💡</button>' : ''}` : ''}${!own && all[e.id] ? `<button class="histshare${admin ? '' : ' solo'}" data-calshare title="Sdílet – zkopíruje odkaz přímo na tohle video (třeba pro grafika)">🔗</button>` : ''}
     ${own ? `<div class="calttl"><input class="calin title" data-f="title" value="${esc(e.title)}" placeholder="Název videa"><button class="calcopy" data-calcopy title="Zkopírovat název">📋</button></div>
       <details class="calalt" ${altT().length ? 'open' : ''}><summary class="ch">🅰️🅱️ Další názvy na A/B test${altT().length ? ` (${altT().length})` : ''}</summary><textarea class="calin" data-f="alt" rows="3" placeholder="Každý název na nový řádek – každý pak zkopíruješ tlačítkem 📋">${esc(e.alt || '')}</textarea><div class="calalts">${altRows()}</div></details>
-      <div class="row"><label>📅 Vyjde <input type="date" class="calin" data-f="date" value="${esc(e.date)}"></label><button class="blockbtn" data-caldel>🗑 Smazat</button><button data-calview>👁 Hotovo – zobrazit přehled</button></div>`
+      <div class="row"><label>📅 Vyjde <input type="date" class="calin" data-f="date" value="${esc(e.date)}"></label><button class="blockbtn" data-caldel>🗑 Smazat</button><button data-calidea title="Z kalendáře pryč – zůstane jen zapsaný nápad v ⭐ Uložené → 💡 Nápady">💡 Do nápadů</button><button data-calview>👁 Hotovo – zobrazit přehled</button></div>`
       : `<h2>${esc(e.title || 'Video')}${e.title ? ` <button class="calcopy" data-calcopy="${esc(e.title)}" title="Zkopírovat název">📋</button>` : ''}</h2>
       ${altT().length ? `<div class="calalts"><span class="ch">🅰️🅱️ Další názvy na A/B test:</span>${altRows()}</div>` : ''}<div class="row"><span class="ch">📅 ${dt ? `${DOW[dt.getDay()]} ${dt.getDate()}. ${dt.getMonth() + 1}. ${dt.getFullYear()}` : ''}</span></div>`}
     ${showInspo ? `<h4 class="calinspoh">💡 Inspirace (videa, ze kterých vycházím)${inspoAll()}</h4>
@@ -4006,6 +4031,17 @@ function calEditor(id, date, focusScript, edit = true) {
       });
     }
     else if (b.matches('[data-caledit2]')) { ov.remove(); calEditor(e.id); }
+    else if (b.matches('[data-calidea]')) {
+      clearTimeout(timer); grab();
+      if (!hasContent()) return status('💡 Nejdřív něco napiš – prázdné video do nápadů nejde.', true);
+      askConfirm(`Přesunout „${e.title || 'video bez názvu'}“ do 💡 Uložených nápadů?`, '💡 Přesunout',
+        'Z kalendáře zmizí a zůstane jen jako zapsaný nápad (název, scénář i zadání miniatury, inspirace a fotky se uloží k němu). Zpátky do kalendáře ho kdykoli dáš tlačítkem 🗓️ u nápadu.', 'primary').then(yes => {
+        if (!yes) { if (own) calSave(e); return; } // (rozepsané úpravy neztratit)
+        if (SCRIPT_OPTS === sOpts) SCRIPT_OPTS = null;
+        calToIdea(e); ov.remove(); renderMain();
+        status(`💡 ${shortT(e.title || 'video')} je v ⭐ Uložené → 💡 Nápady (z kalendáře pryč).`);
+      });
+    }
     else if (b.matches('[data-calshare]')) shareCal(e, b);
     else if (b.matches('[data-calview]')) { clearTimeout(timer); grab(); if (hasContent()) calSave(e); ov.remove(); renderMain(); calEditor(e.id, null, false, false); }
     else if (b.matches('[data-calfull]')) scriptWindow(own ? ov.querySelector('[data-f="script"]').value : e.script, e.title, sOpts);
@@ -4470,11 +4506,11 @@ async function dropDelete(at) {
 // Mazání se vždy jednou potvrdí. Smazané (video v kalendáři i se scénářem, text/soubor z Přenosu, nápad)
 // leží 15 dní v koši (⚙️ Nastavení → 🗑️ Koš), jde vrátit; pak se smaže nadobro. Koš se sdílí přes Disk.
 const TRASH_DAYS = 15;
-function askConfirm(msg, ok = '🗑 Smazat') {
+function askConfirm(msg, ok = '🗑 Smazat', note, cls = 'danger') {
   return new Promise(res => {
     const ov = document.createElement('div'); ov.className = 'histov'; ov.style.zIndex = 70;
-    ov.innerHTML = `<div class="histbox askbox"><h3>${esc(msg)}</h3><div class="ch">Zůstane ${TRASH_DAYS} dní v koši (⚙️ Nastavení → 🗑️ Koš), odkud ho můžeš vrátit.</div>
-      <div class="row"><button data-no>Ne, nechat</button><button class="danger" data-yes>${ok}</button></div></div>`;
+    ov.innerHTML = `<div class="histbox askbox"><h3>${esc(msg)}</h3><div class="ch">${esc(note ?? `Zůstane ${TRASH_DAYS} dní v koši (⚙️ Nastavení → 🗑️ Koš), odkud ho můžeš vrátit.`)}</div>
+      <div class="row"><button data-no>Ne, nechat</button><button class="${cls}" data-yes>${ok}</button></div></div>`;
     const done = v => { ov.remove(); document.removeEventListener('keydown', key, true); res(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
     ov.addEventListener('click', e => { const b = e.target.closest('button'); if (b?.hasAttribute('data-yes')) done(true); else if (b?.hasAttribute('data-no') || bgClick(e, ov)) done(false); });
@@ -6563,13 +6599,17 @@ function mixSection() {
 function savedIdeasHtml(who = meWho()) {
   const saved = ls(mixKey(who), []), ro = who !== meWho(); // cizí nápady jen ke čtení
   const show = new Set(foldSplit(saved, 'ideas', who)); // index i zůstává podle celého seznamu (mazání, poznámka)
+  // 🗓️ nápad přesunutý z kalendáře: co k němu patří (miniatura, inspirace, fotky, další názvy) jako malé značky
+  const calInfo = c => [c.thumb ? `<span title="Zadání miniatury: ${esc(c.thumb)}">🖼️ miniatura</span>` : '', ytIds(c.inspo).length ? `💡 ${ytIds(c.inspo).length} ${plural(ytIds(c.inspo).length, 'inspirace', 'inspirace', 'inspirací')}` : '',
+    c.photos?.length ? `📷 ${c.photos.length}` : '', c.alt ? `<span title="${esc(c.alt)}">🅰️🅱️ ${String(c.alt).split('\n').filter(x => x.trim()).length}</span>` : ''].filter(Boolean).join(' · ');
+  const calPics = c => { const ids = ytIds(c.inspo).slice(0, 2); return ids.length ? ids.map(v => `<a href="${ytUrl(v)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${esc(v)}/default.jpg" width="64" alt=""></a>`).join('') : '<span class="ideaicon" title="Nápad z kalendáře">🗓️</span>'; };
   const rows = saved.map((s, i) => !show.has(s) ? '' : `<div class="brow"${ro ? '' : ` draggable="true" data-drag="idea" data-id="${s.at}"`}>
       ${s.a && s.b ? `<a href="${ytUrl(s.a.id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${esc(s.a.id)}/default.jpg" width="64" alt=""></a><span class="plus">+</span><a href="${ytUrl(s.b.id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${esc(s.b.id)}/default.jpg" width="64" alt=""></a>`
-        : '<span class="ideaicon" title="Vlastní nápad">✍️</span>'}
-      <div class="grow"><div class="ch">${s.a && s.b ? `${esc(s.a.t)} <b>+</b> ${esc(s.b.t)} · ` : 'Vlastní nápad · '}${fmtDate(s.at)}</div>
+        : s.cal ? calPics(s.cal) : '<span class="ideaicon" title="Vlastní nápad">✍️</span>'}
+      <div class="grow"><div class="ch">${s.a && s.b ? `${esc(s.a.t)} <b>+</b> ${esc(s.b.t)} · ` : s.cal ? `🗓️ Z kalendáře${calInfo(s.cal) ? ' · ' + calInfo(s.cal) : ''} · ` : 'Vlastní nápad · '}${fmtDate(s.at)}</div>
         ${s.a && s.b ? `<input class="mixnote" ${ro ? 'disabled' : `data-mixnote="${i}"`} value="${esc(s.note)}" placeholder="${ro ? '' : 'Můj nápad…'}">`
-          : `<textarea class="mixnote" rows="2" ${ro ? 'disabled' : `data-mixnote="${i}"`}>${esc(s.note)}</textarea>`}</div>
-      ${ro ? '' : foldBtn('ideas', 'idea', s.at, s)}${isOwner() ? `<button data-mixcal="${i}" title="Do kalendáře (nápad = název, videa = inspirace)">🗓️</button>` : ''}${ro ? '' : ordBtns('idea', s.at) + `<button data-mixdel="${i}" title="Smazat">✖</button>`}</div>`).join('');
+          : `<textarea class="mixnote" rows="${s.cal ? Math.min(8, Math.max(2, String(s.note || '').split('\n').length)) : 2}" ${ro ? 'disabled' : `data-mixnote="${i}"`}>${esc(s.note)}</textarea>`}</div>
+      ${ro ? '' : foldBtn('ideas', 'idea', s.at, s)}${isOwner() ? `<button data-mixcal="${i}" title="${s.cal ? 'Zpátky do kalendáře (vybereš den) – z nápadů zmizí' : 'Do kalendáře (nápad = název, videa = inspirace)'}">🗓️</button>` : ''}${ro ? '' : ordBtns('idea', s.at) + `<button data-mixdel="${i}" title="Smazat">✖</button>`}</div>`).join('');
   return rows ? `<div class="blist">${rows}</div>` : '';
 }
 async function myLoadUI(b) {
