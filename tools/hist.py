@@ -38,10 +38,19 @@ def dlist(s, q):
         if not page: return out
 
 def thin(p):
+    # STEJNĚ jako stránka (thinPts) a Apps Script robot (thin_): posledních 20 měření všech, starší část řídne uprostřed
     p = sorted({x[0]: x for x in p}.values())
     if len(p) <= HIST_MAX: return p
-    step = (len(p) - 1) / (HIST_MAX - 1)
-    return [p[0]] + [p[round(i * step)] for i in range(1, HIST_MAX - 1)] + [p[-1]]
+    keep = HIST_MAX // 2
+    head, tail = p[:len(p) - keep], p[len(p) - keep:]
+    t0, th = head[0][0], head[-1][0]
+    while len(head) > HIST_MAX - keep:
+        best, bc = 1, float('inf')
+        for i in range(1, len(head) - 1):
+            c = (head[i + 1][0] - head[i - 1][0]) / (min(head[i][0] - t0, th - head[i][0]) + H)
+            if c < bc: best, bc = i, c
+        del head[best]
+    return head + tail
 
 def bucket(vid): return 'bt_h_' + format(ord(vid[0]) % 16, 'x')
 
