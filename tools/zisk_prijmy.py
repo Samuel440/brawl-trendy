@@ -40,6 +40,7 @@ SDILENA = r"G:\Můj disk\Brawl Trendy – data"                  # sdílená s g
 SCOPES = ("https://www.googleapis.com/auth/youtube.readonly "
           "https://www.googleapis.com/auth/yt-analytics-monetary.readonly")
 OBDOBI = (7, 30, 90, 365)
+MESICU = 24   # kalendářní měsíce zpět (filtr Listopad, Říjen…)
 KONTROLA_S = 2 * 3600       # jak často se ptát, jestli YouTube už má nový den
 CELE_S = 20 * 3600          # celé stažení nejvýš takhle často, když nový den nepřišel (odhady se zpětně zpřesňují)
 
@@ -203,6 +204,21 @@ def stahni(tok=None):
         rows = _report(tok, od, den, dimensions="video", sort="-estimatedRevenue", maxResults=200)
         obdobi[str(n)] = {"od": od, "do": den, "celkem": round(sum(v for d, v in dny.items() if od <= d <= den), 2),
                           "videa": {vid: round(v, 2) for vid, v in rows}}
+    # 📅 (16/12 „ať je tam i na výběr čistě měsíce jako Listopad, Říjen… jako filtr“) – kalendářní měsíce, posledních 24
+    m = den_d.replace(day=1)
+    for _ in range(MESICU):
+        do_m = min((m.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1), den_d)
+        od, do = m.isoformat(), do_m.isoformat()
+        if do < zalozen:
+            break
+        rows = _report(tok, od, do, dimensions="video", sort="-estimatedRevenue", maxResults=200)
+        if dny and od >= min(dny):
+            celkem = sum(v for d, v in dny.items() if od <= d <= do)
+        else:
+            c = _report(tok, od, do)
+            celkem = c[0][0] if c else 0
+        obdobi["m" + od[:7]] = {"od": od, "do": do, "celkem": round(celkem, 2), "videa": {vid: round(v, 2) for vid, v in rows}}
+        m = (m - dt.timedelta(days=1)).replace(day=1)
     rows = _report(tok, zalozen, den, dimensions="video", sort="-estimatedRevenue", maxResults=200)
     celkem_vse = _report(tok, zalozen, den)
     obdobi["vse"] = {"od": zalozen, "do": den, "celkem": round(celkem_vse[0][0], 2) if celkem_vse else 0,
