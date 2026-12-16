@@ -393,12 +393,65 @@ def hlidej_pady():
                 threading.Thread(target=vyroba_stav.smaz_zive, args=(prog,), daemon=True).start()
 
 
+# 🩺 (16/12) Ťuknout robota grafů (Google Apps Script, zveřejněný jako webová aplikace) co 15 min: když jeho spouštěče
+# stojí (Google je občas zastaví), sběr udělá webová aplikace sama a spouštěče založí znovu. Když robot i tak stojí
+# přes 3 h (třeba mu Google zrušil povolení), pípne mobil (nejvýš 1× za 12 h).
+ROBOT_URL = ""
+ROBOT_S = 15 * 60
+_ROBOT = {"ok": time.time(), "pipnuto": 0.0}
+
+
+def tukni_robota():
+    import urllib.error
+    import urllib.request
+    if not ROBOT_URL:
+        return
+    st = None
+    try:
+        for ctx in vyroba_stav._ssl_kontexty():
+            try:
+                req = urllib.request.Request(ROBOT_URL + "?a=tick", headers={"User-Agent": "BrawlTrendy-PC"})
+                st = json.loads(urllib.request.urlopen(req, timeout=400, context=ctx).read().decode("utf-8", "replace"))
+                break
+            except urllib.error.HTTPError:
+                break  # odpověděl, ale chybou (ne certifikát) – další pokus nic nezmění
+            except ValueError:
+                break  # nevrátil JSON (stránka s chybou / přihlášením)
+            except Exception:  # noqa: BLE001
+                continue
+        ted = time.time()
+        if st and st.get("now"):
+            _ROBOT["ok"] = ted
+        sber = (st or {}).get("sber") or 0
+        stoji = ted - _ROBOT["ok"] if not st else ted - sber / 1000
+        if stoji > 3 * 3600 and ted - _ROBOT["pipnuto"] > 12 * 3600:
+            _ROBOT["pipnuto"] = ted
+            vyroba_stav.upozorni("🤖 Robot grafů stojí", f"Grafy se nesbírají už {int(stoji // 3600)} h. Otevři Apps Script „Brawl Trendy robot“ → funkce nastavit → ▶ Spustit a povol přístup.")
+    except Exception as e:  # noqa: BLE001
+        print("robot:", e)
+
+
 def _statistiky():
     try:
+        import importlib
         import vyroba_statistiky  # noqa: E402
+        importlib.reload(vyroba_statistiky)  # (16/12) vždy nejnovější kód – úprava statistik pak nepotřebuje restart sledování
         vyroba_statistiky.spocitej()
     except Exception as e:  # noqa: BLE001
         print("statistiky:", e)
+
+
+ZISK_S = 30 * 60  # 💵 (16/12) příjmy z YouTube pro zisk ve Výrobě – co 30 min dotaz; stahuje se jen nový den (zisk_prijmy.py)
+
+
+def _zisk():
+    try:
+        import importlib
+        import zisk_prijmy  # noqa: E402
+        importlib.reload(zisk_prijmy)
+        zisk_prijmy.mozna_stahni()  # bez povolení (zisk_prijmy.py --prihlasit) nedělá nic
+    except Exception as e:  # noqa: BLE001
+        print("zisk:", e)
 
 
 def main():
@@ -418,6 +471,8 @@ def main():
     zapsano, zapsany_projekt, ulozeno = 0.0, None, time.time()
     dyt, dyt_kontrola = None, 0.0
     stat_kontrola = 0.0
+    zisk_kontrola = time.time() - ZISK_S + 120  # 💵 příjmy poprvé 2 min po startu
+    robot_kontrola = time.time() - ROBOT_S + 60  # 🩺 robot grafů poprvé minutu po startu
     render, pady_kontrola = Render(), 0.0
     snimek_kontrola = time.time() - SNIMEK_S + 30  # první snímek 30 s po startu
     # soubor pro ID nejnovějšího videa (zapisuje ho web po propojení YouTube jen pro čtení) musí založit tenhle počítač –
@@ -462,6 +517,9 @@ def main():
             if now - stat_kontrola >= STAT_S:
                 stat_kontrola = now
                 threading.Thread(target=_statistiky, daemon=True).start()
+            if now - zisk_kontrola >= ZISK_S:
+                zisk_kontrola = now
+                threading.Thread(target=_zisk, daemon=True).start()
             render.kontrola(r_bezi)  # (jen podle souboru v S:\EXPORT – do Resolve se nic neposílá)
             if getattr(render, "snimek", False) or now - snimek_kontrola >= SNIMEK_S:
                 render.snimek, snimek_kontrola = False, now
@@ -469,6 +527,9 @@ def main():
             if now - pady_kontrola >= 60:
                 pady_kontrola = now
                 hlidej_pady()
+            if now - robot_kontrola >= ROBOT_S:
+                robot_kontrola = now
+                threading.Thread(target=tukni_robota, daemon=True).start()
         except Exception as e:  # noqa: BLE001
             print("chyba:", e)
         time.sleep(KROK_S)

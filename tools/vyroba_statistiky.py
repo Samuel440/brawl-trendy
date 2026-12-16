@@ -138,12 +138,43 @@ def dabing_ceny():
             v = (e.get("video") or "").strip()
             if not v:
                 continue
-            o = out.setdefault(v, {"usd": 0.0, "kc": 0.0})
+            o = out.setdefault(v, {"usd": 0.0, "kc": 0.0, "den": ""})
             o["usd"] = round(o["usd"] + float(e.get("claude_usd") or 0), 4)
             o["kc"] = round(o["kc"] + float(e.get("soniox_kc") or 0), 2)
+            o["den"] = max(o["den"], str(e.get("datum") or "")[:10])  # (zisk za období: kdy se za dabing platilo)
     except Exception:  # noqa: BLE001
         pass
     return out
+
+
+PRED_LOG = r"S:\EDIT\_cache\ai_predplatne.jsonl"
+
+
+def predplatne():
+    """(16/12 uživatel: „kolik mi to ubralo % ve využití Claude balíčku“) AUTO EDIT přes předplatné stojí 0 Kč, ale bere limit balíčku.
+    -> {"den": {den: {...}}, "projekt": {projekt: {...}}, "ted": poslední stav limitů}; v {...}: dotazu, usd_api (kolik by to
+    stálo přes API), tyden / h5 = procenta limitu (horní odhad – počítadlo je za celý účet, viz ai_predplatne.spotreba)."""
+    try:
+        sys.path.insert(0, r"S:\EDIT\tools")
+        import ai_predplatne as AP
+        zz = []
+        for ln in open(PRED_LOG, encoding="utf-8"):
+            try:
+                z = json.loads(ln)
+            except Exception:  # noqa: BLE001
+                continue
+            if not str(z.get("base") or "").upper().startswith("TEST") and z.get("ts") and z.get("ts") >= time.time() - DNI * 86400:
+                zz.append(z)
+        den, proj = {}, {}
+        for d, p, r in AP.spotreba(zz):
+            for cil in (den.setdefault(d, {}), proj.setdefault(p, {})):
+                for k, v in r.items():
+                    cil[k] = cil.get(k, 0) + v
+        r3 = lambda x: {k: round(v, 3) if isinstance(v, float) else v for k, v in x.items()}  # noqa: E731
+        return {"den": {d: r3(v) for d, v in sorted(den.items())}, "projekt": {p: r3(v) for p, v in proj.items()},
+                "ted": AP.stav_limitu()}
+    except Exception:  # noqa: BLE001 – bez záznamů / bez EDIT složky (Mac) -> nic
+        return {}
 
 
 def kurz():
@@ -153,6 +184,14 @@ def kurz():
         return round(ai.czk_rate(), 3)
     except Exception:  # noqa: BLE001
         return 23.0
+
+
+# 💳 (16/12) SKUTEČNÉ KORUNY za Claude API (ověřeno na fakturách v konzoli Anthropicu): ceny v logech jsou čisté dolary
+# (sedí s konzolí na cent), ale každé dobití kreditu má navíc 21 % DPH (kredit $20 → faktura $24.20, dobití ~$10 → ~$12.2)
+# a banka převádí dolary dráž než ČNB (platba $3.94 = 96 Kč, dobití ~$12.2 ≈ 300 Kč → ~24,4 Kč/$, tj. ČNB + ~6,5 %).
+# Web proto Claude (AUTO EDIT i dabing) převádí přes kc_za_usd_api, ne přes holý kurz ČNB.
+DPH_API = 1.21
+BANKA_PRIRAZKA = 1.065
 
 
 def spocitej(zapsat=True):
@@ -165,10 +204,11 @@ def spocitej(zapsat=True):
         den_proj.setdefault(d, {}).setdefault(p, {"edit": 0.0, "dabing": 0.0})[druh] += usd
         celkem[druh] += usd
     r3 = lambda x: {k: round(v, 3) for k, v in x.items()}  # noqa: E731
-    data = {"t": int(time.time() * 1000), "kurz": kurz(), "cas": cas,
+    k = kurz()
+    data = {"t": int(time.time() * 1000), "kurz": k, "kc_za_usd_api": round(k * BANKA_PRIRAZKA * DPH_API, 3), "cas": cas,
             "penize_den": {d: r3(v) for d, v in sorted(den.items())}, "penize_projekt": {p: r3(v) for p, v in proj.items()},
             "penize_den_projekt": {d: {p: r3(v) for p, v in ps.items()} for d, ps in den_proj.items()},
-            "penize_celkem": r3(celkem), "dabing_ceny": dabing_ceny()}
+            "penize_celkem": r3(celkem), "dabing_ceny": dabing_ceny(), "predplatne": predplatne()}
     if zapsat:
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
