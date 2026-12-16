@@ -150,6 +150,193 @@ def dabing_ceny():
     return out
 
 
+# 🎥 (16/12 uživatel: „kolik to vychází na hodinovku peněz… dopočítat i moji streamlabs nahrávku nebo herní Brawl
+# stars obrazovku co jde vidět v autoeditu jak moc je dlouhá“) čas NAHRÁVÁNÍ projektu = délka tvých zdrojových videí
+# (webka ze Streamlabs / OBS, záznam hry z mobilu) z S:\EDIT\analyza\<projekt>\base.drt + velká videa z jeho sestaveného
+# editu (S:\EDIT\vystup\*.drt – záznam mobilu bývá jen tam). Co se nahrávalo ZÁROVEŇ (webka + mobil), se počítá jednou.
+ANALYZA = r"S:\EDIT\analyza"
+VYSTUP_EDIT = r"S:\EDIT\vystup"
+NAHR_CACHE = r"S:\EDIT\_cache\nahravky_delky.json"
+NAHR_EXT = (".mp4", ".mov", ".mkv", ".m4v")
+NAHR_MIN_B = 150 * 1024 * 1024  # nahrávka (hra / webka) – malé soubory jsou překryvy, hudba, obrázky
+
+
+def _mp4_delka(path):
+    """Délka MP4/MOV v sekundách z hlavičky (atom mvhd) – nic se nedekóduje, čte pár kB."""
+    import struct
+    with open(path, "rb") as f:
+        konec = os.path.getsize(path)
+        pos = 0
+        while pos + 8 <= konec:
+            f.seek(pos)
+            h = f.read(16)
+            size, typ = struct.unpack(">I4s", h[:8])
+            hl = 8
+            if size == 1:
+                size, hl = struct.unpack(">Q", h[8:16])[0], 16
+            elif size == 0:
+                size = konec - pos
+            if size < hl:
+                return None
+            if typ == b"moov":
+                f.seek(pos + hl)
+                moov = f.read(min(size - hl, 64 * 1024 * 1024))
+                i = moov.find(b"mvhd")
+                if i < 4:
+                    return None
+                v = moov[i + 4]
+                if v == 1:
+                    ts, du = struct.unpack(">IQ", moov[i + 24:i + 36])
+                else:
+                    ts, du = struct.unpack(">II", moov[i + 16:i + 24])
+                return du / ts if ts else None
+            pos += size
+    return None
+
+
+def _ffprobe_delka(path):
+    import shutil
+    import subprocess
+    fp = shutil.which("ffprobe")
+    if not fp:
+        return None
+    r = subprocess.run([fp, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                       capture_output=True, text=True, timeout=30, creationflags=0x08000000 if os.name == "nt" else 0)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return None
+
+
+def _drt_media(path):
+    """Všechny cesty ke zdrojovým souborům (MediaFilePath) v .drt."""
+    import html
+    import zipfile
+    out = set()
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            for m in re.finditer(rb"<MediaFilePath>([^<]+)</MediaFilePath>", z.read(n)):
+                out.add(html.unescape(m.group(1).decode("utf-8", "replace")))
+    return out
+
+
+def _zacatek_z_nazvu(jmeno):
+    """Začátek nahrávky podle jména souboru: OBS/Streamlabs „2026-12-12 17-33-38“, mobil „ScreenRecording_12-12-2026 17-33-45“."""
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})[ _](\d{2})-(\d{2})-(\d{2})", jmeno)
+    if m:
+        y, mo, d, h, mi, s = map(int, m.groups())
+    else:
+        m = re.search(r"(\d{2})-(\d{2})-(\d{4})[ _](\d{2})-(\d{2})-(\d{2})", jmeno)
+        if not m:
+            return None
+        mo, d, y, h, mi, s = map(int, m.groups())
+    try:
+        return dt.datetime(y, mo, d, h, mi, s).timestamp()
+    except ValueError:
+        return None
+
+
+def nahravky():
+    """{"projekt": {projekt: {"min": minuty nahrávání, "den": den nahrávání, "n": souborů}}, "den": {den: minuty všech
+    projektů dohromady}} – viz komentář výše."""
+    try:
+        with open(NAHR_CACHE, encoding="utf-8") as f:
+            c = json.load(f)
+    except Exception:  # noqa: BLE001
+        c = {}
+    delky, drts = c.get("delky", {}), c.get("drt", {})
+    hranice = time.time() - DNI * 86400
+
+    def media(p):
+        k = f"{p}|{int(os.path.getmtime(p))}"
+        if k not in drts:
+            try:
+                drts[k] = sorted(_drt_media(p))
+            except Exception:  # noqa: BLE001
+                drts[k] = []
+        return set(drts[k])
+
+    def velke(cesty):
+        out = set()
+        for p in cesty:
+            try:
+                if p.lower().endswith(NAHR_EXT) and os.path.getsize(p) >= NAHR_MIN_B:
+                    out.add(p)
+            except OSError:
+                pass
+        return out
+
+    edity = []
+    if os.path.isdir(VYSTUP_EDIT):
+        for f in os.listdir(VYSTUP_EDIT):
+            p = os.path.join(VYSTUP_EDIT, f)
+            if f.lower().endswith(".drt") and not f.startswith("_") and os.path.getmtime(p) >= hranice:
+                edity.append((os.path.getmtime(p), p))
+    edity.sort(reverse=True)
+    out, vsechny = {}, []
+
+    def sjednot(useky):
+        useky = sorted(useky)
+        spoj = [list(useky[0])]
+        for z, k in useky[1:]:
+            if z > spoj[-1][1]:
+                spoj.append([z, k])
+            else:
+                spoj[-1][1] = max(spoj[-1][1], k)
+        return spoj
+    for proj in os.listdir(ANALYZA) if os.path.isdir(ANALYZA) else []:
+        base = os.path.join(ANALYZA, proj, "base.drt")
+        if proj.startswith("_") or proj.upper().startswith("TEST") or not os.path.exists(base) or os.path.getmtime(base) < hranice:
+            continue
+        soubory = velke(media(base))
+        if not soubory:
+            continue
+        for mt, p in edity:  # sestavený edit tohohle projektu (sdílí s ním tvé zdroje) → i záznam mobilu
+            if mt >= os.path.getmtime(base) and soubory & media(p):
+                soubory |= velke(media(p))
+                break
+        useky = []
+        for p in soubory:
+            st = os.stat(p)
+            if time.time() - st.st_mtime < 120:  # zrovna se nahrává
+                continue
+            k = f"{p}|{st.st_size}|{int(st.st_mtime)}"
+            if k not in delky:
+                d = None
+                try:
+                    d = _mp4_delka(p) if p.lower().endswith((".mp4", ".mov", ".m4v")) else None
+                except Exception:  # noqa: BLE001
+                    d = None
+                if not d:
+                    try:
+                        d = _ffprobe_delka(p)
+                    except Exception:  # noqa: BLE001
+                        d = None
+                delky[k] = round(d, 2) if d else 0
+            d = delky[k]
+            if d:
+                z = _zacatek_z_nazvu(os.path.basename(p)) or (st.st_mtime - d)
+                useky.append((z, z + d))
+        if not useky:
+            continue
+        spoj = sjednot(useky)  # webka a mobil nahrávané zároveň = jednou
+        vsechny += useky
+        out[proj] = {"min": round(sum(k - z for z, k in spoj) / 60, 1), "den": dt.date.fromtimestamp(spoj[0][0]).isoformat(),
+                     "n": len(useky)}
+    # minuty nahrávání po dnech za VŠECHNY projekty dohromady (kopie projektu se stejnými soubory = jednou) – hodiny za období
+    den = {}
+    for z, k in sjednot(vsechny) if vsechny else []:
+        d = dt.date.fromtimestamp(z).isoformat()
+        den[d] = round(den.get(d, 0) + (k - z) / 60, 1)
+    try:
+        with open(NAHR_CACHE, "w", encoding="utf-8") as f:
+            json.dump({"delky": delky, "drt": {k: v for k, v in drts.items() if any(k.startswith(p + "|") for _, p in edity)
+                                                or k.startswith(ANALYZA)}}, f, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
+    return {"projekt": out, "den": dict(sorted(den.items()))}
+
+
 PRED_LOG = r"S:\EDIT\_cache\ai_predplatne.jsonl"
 
 
@@ -268,6 +455,11 @@ def spocitej(zapsat=True):
             "penize_den": {d: r3(v) for d, v in sorted(den.items())}, "penize_projekt": {p: r3(v) for p, v in proj.items()},
             "penize_den_projekt": {d: {p: r3(v) for p, v in ps.items()} for d, ps in den_proj.items()},
             "penize_celkem": r3(celkem), "dabing_ceny": dc, "predplatne": predplatne()}
+    try:
+        nh = nahravky()  # 🎥 čas nahrávání (hodinovka v zisku)
+        data["nahravky"], data["nahravky_den"] = nh["projekt"], nh["den"]
+    except Exception:  # noqa: BLE001
+        data["nahravky"], data["nahravky_den"] = {}, {}
     if zapsat:
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
