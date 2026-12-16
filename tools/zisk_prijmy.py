@@ -139,8 +139,8 @@ def prihlasit():
         "code_challenge": vyzva, "code_challenge_method": "S256"})
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     webbrowser.open(url)
-    print("Otevřel jsem prohlížeč – vyber kanál ULTRA SAMI a povol čtení příjmů (max 10 min).")
-    konec = time.time() + 600
+    print("Otevřel jsem prohlížeč – vyber kanál ULTRA SAMI a povol čtení příjmů (max 30 min).", flush=True)
+    konec = time.time() + 1800
     while "code" not in vysledek and "error" not in vysledek and time.time() < konec:
         time.sleep(0.5)
     srv.shutdown()
@@ -212,6 +212,13 @@ def stahni(tok=None):
     upl = "UU" + KANAL[2:]
     r = _get("https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=" + upl, tok)
     ids += [i["contentDetails"]["videoId"] for i in r.get("items", []) if i["contentDetails"]["videoId"] not in ids]
+    # 💯 příjem za celou dobu i u videí mimo top 200 (dotaz přímo podle ID) – web podle toho počítá „prodělal jsi“
+    # a hodinovku videa za celou dobu (16/12 „u prodělávání započítávat za celou dobu… v minulosti jsem na nich vydělával“)
+    vse = obdobi["vse"]["videa"]
+    chybi = [v for v in ids if v not in vse]
+    for i in range(0, len(chybi), 50):
+        for vid, v in _report(tok, zalozen, den, dimensions="video", filters="video==" + ",".join(chybi[i:i + 50])):
+            vse[vid] = round(v, 2)
     videa = {}
     for i in range(0, len(ids), 50):
         r = _get("https://www.googleapis.com/youtube/v3/videos?part=snippet,fileDetails,status&id=" + ",".join(ids[i:i + 50]), tok)
