@@ -1211,7 +1211,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-16.213';
+const APP_VERSION = '2026-12-16.214';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -7853,8 +7853,8 @@ function vyrZiskPc(S0) {
   const maRadek = new Set(rows.map(r => r.id));
   for (const [id, m] of Object.entries(vids)) if (verejne(id) && !maRadek.has(id) && m.pub && m.pub.slice(0, 10) > (D.den || ''))
     rows.push({id, m, kc:0, p:null, novy:true});
-  // 🔀 řazení: nejnovější nahoře (projekty bez videa = nejčerstvější práce, úplně nahoře) / podle příjmu v období (i starší videa)
-  const pubT = r => r.bezVidea ? Infinity : Date.parse(r.m.pub) || 0;
+  // 🔀 řazení: nejnovější videa nahoře / podle příjmu v období (i starší videa); projekty bez veřejného videa (testy, AUTO EDIT) vždy na konci
+  const pubT = r => r.bezVidea ? -1 : Date.parse(r.m.pub) || 0;
   rows.sort(ZRAZ === 'vydelek' ? (a, b) => b.kc - a.kc || pubT(b) - pubT(a) : (a, b) => pubT(b) - pubT(a) || b.kc - a.kc);
   const naklady = [...proj.values()].reduce((a, p) => ({dab:a.dab + p.dab, edit:a.edit + p.edit}), {dab:0, edit:0});
   const prijem = O.celkem || 0, gr = prijem * GRAFIK_PODIL, zbyde = prijem - gr - naklady.dab - naklady.edit;
