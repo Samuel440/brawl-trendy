@@ -227,7 +227,7 @@ nav button.costly{background:transparent;color:var(--muted);border-color:transpa
 .ztab .zpos b{color:#2fbf55}.ztab .zneg b,.stzisk .zerr{color:var(--hot)}.ztab .zsum td{border-top:2px solid var(--line)}
 .ztab .ztop td{border-top:0;border-bottom:2px solid var(--line);background:rgba(127,127,127,.08)}
 .ztab .zh{font-size:11.5px;font-weight:700;color:#2fbf55;white-space:nowrap;margin-top:2px}.ztab .zh.zneg{color:var(--hot)}.ztab .zh .ch{font-weight:400}
-.stzisk .zobd{margin:4px 0}.stzisk .zraz{display:inline-flex;gap:6px;padding-left:10px;border-left:1px solid var(--line)}.stzisk .zobd button.on{border-color:var(--accent);color:var(--accent);font-weight:700}.stzisk #zHledej{flex:1 1 160px;min-width:140px;max-width:280px}
+.stzisk .zobd{margin:4px 0}.stzisk .zraz{display:inline-flex;gap:6px;padding-left:10px;border-left:1px solid var(--line)}.stzisk .zobd button.on,.stzisk #zMesic.on{border-color:var(--accent);color:var(--accent);font-weight:700}.stzisk #zHledej{flex:1 1 160px;min-width:140px;max-width:280px}
 .stlist i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 .stchart{display:flex;gap:3px;align-items:flex-end;height:150px;margin-top:8px;padding-bottom:2px}
 .stcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%;font-size:10px;color:var(--muted)}
@@ -1211,7 +1211,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-16.216';
+const APP_VERSION = '2026-12-16.217';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -7785,6 +7785,10 @@ function zFiltr() { // hledání bez překreslení (nepřeruší psaní)
   const c = document.querySelector('#main .zpocet'); if (c) c.textContent = q ? `${n} z ${rows.length}` : '';
 }
 document.addEventListener('input', e => { if (e.target.id === 'zHledej') { ZQ = e.target.value; zFiltr(); } });
+// 📅 (16/12 „ať je tam i na výběr čistě měsíce jako Listopad, Říjen… jako filtr“) – klíč období „m2026-11“
+const MESICE = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+const zMesicTxt = k => { const [r, m] = k.slice(1).split('-').map(Number); return MESICE[m - 1] + (r !== new Date().getFullYear() ? ' ' + r : ''); };
+document.addEventListener('change', e => { if (e.target.id === 'zMesic' && e.target.value) { ZOBD = e.target.value; renderVyroba(); } });
 document.addEventListener('click', e => {
   const b = e.target.closest?.('[data-zobd]'); if (b) { ZOBD = b.dataset.zobd; renderVyroba(); return; }
   const r = e.target.closest?.('[data-zraz]'); if (r) { ZRAZ = r.dataset.zraz; try { localStorage.setItem('bt_zraz', ZRAZ); } catch {} renderVyroba(); return; }
@@ -7825,12 +7829,16 @@ const hodinovka = (z, h) => { const min = h ? h.strih + h.nahr : 0; if (min < 6)
   const v = Math.round(z / (min / 60)), t = `střih v DaVinci ${hTxt(h.strih)} + nahrávání ${hTxt(h.nahr)}`;
   return `<div class="zh ${v < 0 ? 'zneg' : ''}" title="${t}">${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString('cs')} Kč/h <span class="ch">· ${hTxt(min)}</span></div>`; };
 function vyrZiskPc(S0) {
-  const D = ZP.data, O = D.obdobi?.[ZOBD] || D.obdobi?.['30'] || {};
+  const D = ZP.data; if (!D.obdobi?.[ZOBD] && ZOBD !== '30') ZOBD = '30';
+  const O = D.obdobi?.[ZOBD] || D.obdobi?.['30'] || {};
   const f = v => Math.round(v).toLocaleString('cs') + ' Kč', mf = v => (v < -0.5 ? '−' : '') + f(Math.abs(v));
   const dd = s => { const x = new Date(String(s).slice(0, 10) + 'T12:00'); return `${x.getDate()}. ${x.getMonth() + 1}.${x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''}`; };
   // náklady zaplacené v okně [dnes − N + 1, dnes] (Celá doba = všechny)
-  const n = ZOBD === 'vse' ? 0 : +ZOBD, odN = n ? isoDay(new Date(Date.now() - (n - 1) * 864e5)) : '';
-  const vOkne = d => !n || (!!d && d >= odN);
+  // měsíc: náklady a hodiny jen v tom kalendářním měsíci (aktuální měsíc do dneška); cast = období není celá doba
+  const mes = /^m\d{4}-\d{2}$/.test(ZOBD), cast = ZOBD !== 'vse', n = mes || !cast ? 0 : +ZOBD;
+  const konecM = od => { const x = new Date(od + 'T12:00'); x.setMonth(x.getMonth() + 1, 0); return isoDay(x); };
+  const odN = mes ? O.od : n ? isoDay(new Date(Date.now() - (n - 1) * 864e5)) : '', doN = mes ? konecM(O.od) : '';
+  const vOkne = d => !cast || (!!d && d >= odN && (!doN || d <= doN));
   const dcen = S0.dabing_ceny || {}, dcKeys = new Set(Object.keys(dcen).map(nrmJ));
   const nakl = ok => { const m = new Map(), get = p => { const k = nrmJ(p); return m.get(k) || m.set(k, {name:p, edit:0, dab:0}).get(k); };
     for (const [d, ps] of Object.entries(S0.penize_den_projekt || {})) if (ok(d)) { const k = kcUsd(S0, d); for (const [p, v] of Object.entries(ps)) {
@@ -7849,8 +7857,8 @@ function vyrZiskPc(S0) {
   for (const [k, o] of proj) { o.vid = vidProj(o.name); if (!o.vid) proj.delete(k); }
   // 💯 (16/12 „u prodělávání započítávat za celou dobu… kolik je hodinovka za celou dobu a kolik jsem vydělal za tenhle měsíc zvlášť“)
   // za celou dobu videa: všechen jeho příjem − grafik − všechny náklady projektu (AI log je od 2. 10. 2026, dřív náklady nebyly)
-  const projVse = n ? nakl(() => true) : proj, prijemVse = D.obdobi?.vse?.videa || {};
-  if (n) for (const [k, o] of projVse) if (!vidProj(o.name)) projVse.delete(k);
+  const projVse = cast ? nakl(() => true) : proj, prijemVse = D.obdobi?.vse?.videa || {};
+  if (cast) for (const [k, o] of projVse) if (!vidProj(o.name)) projVse.delete(k);
   const findIn = (map, file) => { const k = nrmJ(file); if (!k) return null; if (map.has(k)) return map.get(k);
     let best = null; for (const [pk, o] of map) if (pk.length >= 4 && k.includes(pk) && (!best || pk.length > best[0].length)) best = [pk, o]; return best?.[1] || null; };
   // ⏳ (16/12 „odstraň text prodělávání u videí kde se zatím nepřidaly statistiky youtubu… ani jejich hodinovka“) video vyšlo
@@ -7868,7 +7876,7 @@ function vyrZiskPc(S0) {
     p.used = true; if (verejne(p.vid.id)) rows.push({id:p.vid.id, m:p.vid.m, kc:0, p, ceka:ceka(p.vid.m)}); }
   // 🆕 úplně nová veřejná videa (vyšla po posledním dni, který YouTube už má) – příjem zatím žádný, ale ať jsou vidět
   const maRadek = new Set(rows.map(r => r.id));
-  for (const [id, m] of Object.entries(vids)) if (verejne(id) && !maRadek.has(id) && ceka(m)) rows.push({id, m, kc:0, p:null, ceka:true});
+  for (const [id, m] of Object.entries(vids)) if (verejne(id) && !maRadek.has(id) && ceka(m) && vOkne(m.pub.slice(0, 10))) rows.push({id, m, kc:0, p:null, ceka:true});
   // 🔀 řazení: nejnovější videa nahoře / podle příjmu v období (i starší videa)
   const pubT = r => Date.parse(r.m.pub) || 0;
   rows.sort(ZRAZ === 'vydelek' ? (a, b) => b.kc - a.kc || pubT(b) - pubT(a) : (a, b) => pubT(b) - pubT(a) || b.kc - a.kc);
@@ -7882,28 +7890,33 @@ function vyrZiskPc(S0) {
     hOb = {strih:0, nahr:0}; for (const o of ano) if (!ne.has(o)) { const h = HP.hodiny(o, vOkne); hOb.strih += h.strih; hOb.nahr += h.nahr; } }
   const hObTxt = hOb ? hodinovka(zbyde, hOb) : HP.od ? `<div class="zh ch" title="Čas v DaVinci měřím přesně až od ${dd(HP.od)} – starší dny by hodinovku zkreslily">Kč/h jen za období od ${dd(HP.od)}</div>` : '';
   const zq = zNorm(ZQ).trim(); let shod = 0;
-  const obd = ZOBDOBI.find(([k]) => k === ZOBD)?.[1] || '30 dní';
+  const obd = mes ? zMesicTxt(ZOBD) : ZOBDOBI.find(([k]) => k === ZOBD)?.[1] || '30 dní';
+  const mesice = Object.keys(D.obdobi || {}).filter(k => /^m\d{4}-\d{2}$/.test(k)).sort().reverse();
   const tr = rows.map(({id, m, kc, p, ceka}) => {
     const g = kc * GRAFIK_PODIL, z = kc - g - (p?.dab || 0) - (p?.edit || 0);
     // za celou dobu (u „Celá doba“ je to totéž co období): podle toho „prodělal jsi“ a hodinovka videa
-    const pv = n ? (p && projVse.get(nrmJ(p.name))) || findIn(projVse, m.file) : p, kcV = n ? prijemVse[id] || 0 : kc;
-    const zV = n ? kcV - kcV * GRAFIK_PODIL - (pv?.dab || 0) - (pv?.edit || 0) : z;
+    const pv = cast ? (p && projVse.get(nrmJ(p.name))) || findIn(projVse, m.file) : p, kcV = cast ? prijemVse[id] || 0 : kc;
+    const zV = cast ? kcV - kcV * GRAFIK_PODIL - (pv?.dab || 0) - (pv?.edit || 0) : z;
     const hod = ceka ? '' : hodinovka(zV, HP.najdi(m.file, pv?.name || p?.name || '', () => true, ''));
     const cls = v => v < -0.5 ? 'zneg' : 'zpos';
-    const celaDoba = n && !ceka ? `<div class="ch">za ${obd} · za celou dobu <span class="${cls(zV)}"><b>${zV >= 0.5 ? '+' : ''}${mf(zV)}</b></span></div>` : '';
+    // (16/12 „ať se tam neukazuje za 30 dní zbytečně když to video není starší jak 30 dní“) – když je za celou dobu
+    // totéž co za období (video je mladší), druhý řádek se nepíše
+    const jine = cast && Math.abs(zV - z) >= 0.5;
+    const celaDoba = jine && !ceka ? `<div class="ch">za ${obd} · za celou dobu <span class="${cls(zV)}"><b>${zV >= 0.5 ? '+' : ''}${mf(zV)}</b></span></div>` : '';
     const q = zNorm(`${m.t} ${m.file} ${p?.name || ''}`), skryt = zq && !q.includes(zq); shod += !skryt;
     const thumb = id ? `<a href="${ytUrl(id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg" alt="" loading="lazy"></a>` : '';
     const sub = `${m.pub ? dd(m.pub) + ' · ' : ''}${p ? `soubor „${esc(m.file)}“ → projekt ${esc(p.name)}` : ceka ? 'nové video' : 'bez dabingu a AUTO EDITU v tomhle období'}`;
     return `<tr data-q="${esc(q)}"${skryt ? ' hidden' : ''}><td><div class="cdvid">${thumb}<span><span class="cdt" title="${esc(m.t)}">${esc(m.t)}</span><span class="ch">${sub}</span></span></div></td>
       <td>${kc ? f(kc) : '<span class="ch">–</span>'}</td><td>${kc ? '−' + f(g) : '–'}</td><td>${p?.dab ? '−' + f(p.dab) : '–'}</td><td>${p?.edit ? '−' + f(p.edit) : '–'}</td>
-      <td><span class="${ceka ? '' : cls(z)}"><b>${mf(z)}</b></span>${celaDoba}${ceka ? '<div class="ch">čeká na příjem z YouTube (~2 dny)</div>' : zV < -0.5 ? '<div class="ch">prodělal jsi (za celou dobu)</div>' : ''}${hod}</td></tr>`; }).join('');
+      <td><span class="${ceka ? '' : cls(z)}"><b>${mf(z)}</b></span>${celaDoba}${ceka ? '<div class="ch">čeká na příjem z YouTube (~2 dny)</div>' : zV < -0.5 ? `<div class="ch">prodělal jsi${jine ? ' (za celou dobu)' : ''}</div>` : ''}${hod}</td></tr>`; }).join('');
   const kdy = `aktualizováno ${ago((Date.now() - (D.at || 0)) / 3600e3)}`;
   return `<div class="stzisk"><h4>💵 Zisk z videí <span class="ch">– vidíš jen ty (příjmy stahuje tvoje PC samo každý den do soukromé složky na Disku)</span></h4>
     <div class="row zobd">${ZOBDOBI.map(([k, l]) => `<button type="button" data-zobd="${k}" class="${k === ZOBD ? 'on' : ''}">${l}</button>`).join('')}
+      ${mesice.length ? `<select id="zMesic" class="${mes ? 'on' : ''}" title="Kalendářní měsíc"><option value="">📅 Měsíc…</option>${mesice.map(k => `<option value="${k}"${k === ZOBD ? ' selected' : ''}>${zMesicTxt(k).replace(/^./, c => c.toUpperCase())}</option>`).join('')}</select>` : ''}
       <span class="zraz">${ZRAZENI.map(([k, l]) => `<button type="button" data-zraz="${k}" class="${k === ZRAZ ? 'on' : ''}">${l}</button>`).join('')}</span>
       <input type="search" id="zHledej" placeholder="🔍 Hledat video…" value="${esc(ZQ)}" autocomplete="off"><span class="ch zpocet">${zq ? `${shod} z ${rows.length}` : ''}</span></div>
     <div class="cdtabw"><table class="cdtab ztab"><tr><th class="cdvh">Video</th><th>Příjem</th><th>Grafik ${Math.round(GRAFIK_PODIL * 100)} %</th><th>Dabing</th><th>AUTO EDIT</th><th>Tobě zbyde</th></tr>
-      <tr class="zsum ztop"><td><b>Celkem ${ZOBD === 'vse' ? 'za celou dobu' : 'za ' + obd}</b><div class="ch">příjem celého kanálu ${dd(O.od)} – ${dd(O.do)}${n ? ` · náklady ${dd(odN)} – dnes` : ''}</div></td>
+      <tr class="zsum ztop"><td><b>Celkem ${ZOBD === 'vse' ? 'za celou dobu' : 'za ' + obd}</b><div class="ch">příjem celého kanálu ${dd(O.od)} – ${dd(O.do)}${cast ? ` · náklady ${dd(odN)} – ${doN && doN < isoDay(new Date()) ? dd(doN) : 'dnes'}` : ''}</div></td>
         <td><b>${f(prijem)}</b></td><td>−${f(gr)}</td><td>−${f(naklady.dab)}</td><td>−${f(naklady.edit)}</td><td class="${zbyde < -0.5 ? 'zneg' : 'zpos'}"><b>${mf(zbyde)}</b>${hObTxt}</td></tr>${tr}</table></div>
     <div class="ch">${kdy} · <a href="#" data-zpc onclick="return false">načíst znovu</a> · YouTube má příjmy do ${dd(D.den)} (zpoždění ~2 dny) · příjem = odhad YouTube jako ve Studiu · grafik ${Math.round(GRAFIK_PODIL * 100)} % z celého příjmu · útraty v Kč kurzem ČNB dne platby + přirážka banky, Claude i s 21 % DPH · soukromá videa se neukazují · u videa: velké číslo = co ti vydělalo v tomhle období; „prodělal jsi“ a Kč/h se počítají za celou dobu videa (všechen příjem − grafik − všechny náklady ÷ všechny hodiny projektu) · u Celkem: Kč/h = co ti zbyde ÷ hodiny práce (střih v DaVinci + nahrávání) odpracované v tomhle období – starší videa, na kterých jsi v něm nedělal, přidají jen peníze, ne hodiny · počítají se jen projekty, jejichž video je na kanálu (testy, vývoj AUTO EDITU a jiné kanály ne) · nové video čeká na příjem z YouTube – do té doby bez „prodělal jsi“ a jeho hodiny se nepočítají${HP.od ? ` · čas měřím přesně od ${dd(HP.od)}` : ''}</div></div>`;
 }
