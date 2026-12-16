@@ -154,10 +154,48 @@ def projekt(proj):
         _CACHE[proj] = (key, d, time.time())
     for f in d["_files"]:  # stav lehkých kopií vždy čerstvě
         f["ready"] = os.path.exists(os.path.join(CACHE, f["id"] + ".mp4"))
-    d["soubory"] = [{k: f[k] for k in ("name", "id", "ready", "webka", "smix")} for f in d["_files"]]
+    d["soubory"] = [{k: f[k] for k in SOUBOR_KLICE} for f in d["_files"]]
     d["mic_ready"] = bool(d["mic"]) and os.path.exists(os.path.join(CACHE, proxy_name(d["_mic"]) + ".m4a"))
     d["ovl"] = [ovl_info(p) for p in d.get("_ovl", [])]
     return d
+
+
+_ROZMER = {}
+
+
+def rozmer(path):
+    """(šířka, výška) obrazu tak, jak se přehrává (otočení z telefonu započtené). Záznam mobilu na výšku je v Resolve
+    vložený „na výšku do 16:9“ (výška celá, šířka menší) a posun / kotva jsou podíly TÉHLE vložené velikosti."""
+    k = proxy_name(path)
+    if k not in _ROZMER:
+        _ROZMER[k] = (0, 0)
+        try:
+            j = json.loads(subprocess.run([os.path.join(os.path.dirname(FFMPEG), "ffprobe.exe"), "-v", "error", "-select_streams", "v:0",
+                                           "-show_entries", "stream=width,height:stream_side_data=rotation", "-of", "json", path],
+                                          capture_output=True, text=True).stdout or "{}")
+            s = (j.get("streams") or [{}])[0]
+            w, h = int(s.get("width") or 0), int(s.get("height") or 0)
+            rot = next((abs(int(float(x.get("rotation") or 0))) for x in s.get("side_data_list") or [] if "rotation" in x), 0)
+            _ROZMER[k] = (h, w) if rot % 180 == 90 else (w, h)
+        except Exception:  # noqa: BLE001
+            pass
+    return _ROZMER[k]
+
+
+def _soubor(proj, p):
+    """Zdrojové video pro přehrávač. (16/12 „herní obraz je posunutý v čase“) Resolve ukládá začátek klipu (In) i keyframy
+    ve SNÍMCÍCH TIMELINE (60/s), ne ve snímcích souboru – ověřeno na všech klipech: In/fps souboru vycházelo u mobilu
+    (61 fps, 40 fps), zvuků (24 fps) i hudby za koncem souboru, In/60 nikdy. Čas ve zdroji = In / 60 = skutečný čas
+    (i u proměnlivé frekvence – Resolve má u ní časovou mapu se skutečnou délkou). Dřívější „po snímcích“ kopie
+    (id …i61) ukazovaly u mobilu o 1,6 % dřív = ke konci videa i desítky sekund vedle → kopie teď podle skutečného času."""
+    w, h = rozmer(p)
+    return {"path": p, "name": os.path.basename(p), "id": proxy_name(p), "webka": "webka" in p.lower(), "ifps": None,
+            "orig": os.path.splitext(p)[1].lower() in ORIG_CT, "ar": round(w / h, 4) if w and h else None,
+            # 🍎 jediná zvuková stopa (hra + mikrofon dohromady) a k tomu mic.wav → zvuk videa ztlumit
+            "smix": "webka" not in p.lower() and os.path.exists(os.path.join(ANALYZA, proj, "mic.wav")) and zvukove_stopy(p) == 1}
+
+
+SOUBOR_KLICE = ("name", "id", "ready", "webka", "smix", "ar")
 
 
 def projekt_now(proj):
@@ -179,27 +217,27 @@ def projekt_now(proj):
                     continue
                 if p not in fidx:
                     fidx[p] = len(files)
-                    # proměnlivá frekvence: kopie po snímcích jako v Resolve (jiné id → stará kopie podle časů se nepoužije)
-                    ifps = _fps(c.findtext("MediaFrameRate")) if vfr(p) else None
-                    files.append({"path": p, "name": os.path.basename(p), "id": proxy_name(p) + (f"i{ifps:g}" if ifps else ""),
-                                  "webka": "webka" in p.lower(), "ifps": ifps, "orig": os.path.splitext(p)[1].lower() in ORIG_CT,
-                                  # 🍎 jediná zvuková stopa (hra + mikrofon dohromady) a k tomu mic.wav → zvuk videa ztlumit
-                                  "smix": "webka" not in p.lower() and os.path.exists(os.path.join(ANALYZA, proj, "mic.wav"))
-                                  and zvukove_stopy(p) == 1})
-                kl.append([round(s / TL_FPS, 3), round((s + d) / TL_FPS, 3), fidx[p], round(i / _fps(c.findtext("MediaFrameRate")), 3)])
+                    files.append(_soubor(proj, p))
+                kl.append([round(s / TL_FPS, 3), round((s + d) / TL_FPS, 3), fidx[p], round(i / TL_FPS, 3)])  # In = snímky timeline
             stopy[f"{kind}{ti}"] = sorted(kl)
-    for f in files:
-        f["ready"] = os.path.exists(os.path.join(CACHE, f["id"] + ".mp4"))
     v4 = _rd(proj, "plan_v4.json", {}) or {}
     cam = sorted((int(k), s) for k, s in (v4.get("cam") or {}).items())
     music = _rd(proj, "plan_music.json", []) or []
     mic = os.path.join(ANALYZA, proj, "mic.wav")
     delka = max([k[1] for t in stopy.values() for k in t] or [0])
-    vrstvy, zisk, ext = sestaveno(proj, {f["path"]: i for i, f in enumerate(files)})
+
+    def pridej(p):  # 🎞️ další velké video jen v sestaveném editu (např. záznam mobilu na V7/V8 u „ap dodo“)
+        fidx[p] = len(files)
+        files.append(_soubor(proj, p))
+        return fidx[p]
+    vrstvy, zisk, ext = sestaveno(proj, dict(fidx), pridej)
+    delka = max([delka] + [k[1] for v in vrstvy for k in v["klipy"]])
+    for f in files:
+        f["ready"] = os.path.exists(os.path.join(CACHE, f["id"] + ".mp4"))
     return {
         "vrstvy": vrstvy, "zisk": zisk, **{k: v for k, v in ext.items() if not k.startswith("_")}, "_zvuky": ext.get("_zvuky", []),
         "_ovl": ext.get("_ovl", []),
-        "projekt": proj, "delka": delka, "soubory": [{k: f[k] for k in ("name", "id", "ready", "webka", "smix")} for f in files],
+        "projekt": proj, "delka": delka, "soubory": [{k: f[k] for k in SOUBOR_KLICE} for f in files],
         "v1": stopy.get("V1", []), "v2": stopy.get("V2", []),
         "intro": ((_rd(proj, "intro.json", {}) or {}).get("intro_end") or 0) / TL_FPS,
         "cam": [[round(f / TL_FPS, 3), s] for f, s in cam],
@@ -233,6 +271,8 @@ def _cile(proj):
 
 VYSTUP = r"S:\EDIT\vystup"
 OVL_EXT = {".mp4", ".mov", ".mkv", ".webm", ".png", ".jpg", ".jpeg", ".webp"}
+OVL_MAX_B = 300 * 1024 * 1024  # (24/11) větší soubor není překryv (šipky / lajk odběr mají pár MB)
+NEPOVEDLO = set()  # (24/11) převody, které selhaly / byly ukončené – v tomhle běhu serveru se znovu nezkouší
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
 
@@ -260,7 +300,8 @@ def _ovl_proxy(src, dst):
     r, g, b = int(kc[2:4], 16), int(kc[4:6], 16), int(kc[6:8], 16)
     key = f"chromakey={kc}:0.2:0.08," if g > 150 and r < 140 and b < 140 else ""  # klíčovat jen opravdu zelené pozadí
     ok, err = _ffmpeg(["-i", src, "-an", "-vf", f"{key}scale=-2:540,format=yuva420p", "-r", "30",
-                       "-c:v", "libvpx-vp9", "-b:v", "900k", "-deadline", "realtime", "-cpu-used", "8", "-auto-alt-ref", "0", tmp])
+                       "-c:v", "libvpx-vp9", "-b:v", "900k", "-deadline", "realtime", "-cpu-used", "8", "-auto-alt-ref", "0",
+                       "-threads", "2", tmp])  # (24/11) jen 2 vlákna – převod nesmí zabrat celý procesor
     if ok:
         os.replace(tmp, dst)
     return ok, err
@@ -424,9 +465,15 @@ def _compoundy(p):
 L_ = None
 
 
-def sestaveno(proj, fidx):
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".m4v", ".webm", ".avi"}
+
+
+def sestaveno(proj, fidx0, pridej=None):
     """Ze SKUTEČNĚ sestaveného editu (S:\\EDIT\\vystup\\AUTO EDIT N.drt, nejnovější k tomuto projektu) vezme vrstvy videa
-    s tvými zdroji (hra, webka) i se zoomy, posuny a ořezy, a hlasitost hry a mikrofonu. Bez sestavení → ([], {})."""
+    s tvými zdroji (hra, webka) i se zoomy, posuny a ořezy, a hlasitost hry a mikrofonu. Bez sestavení → ([], {}).
+    (16/12 „ap dodo“: hra = záznam mobilu jen na V7/V8 sestaveného editu, v base.drt jen webka → náhled ho vůbec
+    neukázal) Každé VELKÉ video z kterékoli stopy je teď vlastní vrstva (pridej = nový zdroj s lehkou kopií); jestli
+    edit patří k projektu, se pozná jen podle tvých zdrojů z base.drt."""
     base = os.path.join(ANALYZA, proj, "base.drt")
     try:
         sys.path.insert(0, r"S:\EDIT\tools")
@@ -446,6 +493,7 @@ def sestaveno(proj, fidx):
         except Exception:  # noqa: BLE001
             continue
         vrstvy, hits = [], 0
+        fidx, navic = dict(fidx0), []  # navic = velká videa jen z tohoto editu (přidají se, až když edit patří k projektu)
         ext = {"upravy": [], "shaky": [], "cb": [], "glow": [], "prechody": [], "zvuky": [], "_zvuky": [], "overlaye": [], "_ovl": [], "napisy": [],
                "tvary": []}
         comp = _compoundy(p)
@@ -474,18 +522,27 @@ def sestaveno(proj, fidx):
                             tvar["stin"] = b"dropshadow" in (L.blob_decode(outer.findtext("EffectFiltersBA") or "") if outer.findtext("EffectFiltersBA") else b"")
                         ext["tvary"].append([round(t0, 3), round((s + du) / TL_FPS, 3), ti, tvar])
                     continue
-                if mp and mp not in fidx and os.path.exists(mp) and os.path.splitext(mp)[1].lower() in OVL_EXT:
+                # 🎞️ velké video, které v base.drt není (záznam mobilu, druhá kamera…) = vlastní vrstva
+                if mp and mp not in fidx and pridej and os.path.exists(mp) and os.path.splitext(mp)[1].lower() in VIDEO_EXT \
+                        and os.path.getsize(mp) > OVL_MAX_B:
+                    fidx[mp] = len(fidx0) + len(navic)
+                    navic.append(mp)
+                # (24/11 „ffmpeg mi brutálně laguje procesor i po restartu, ukončení nefunguje“: záznam mobilu 6,3 GB na
+                # vyšší stopě se bral jako překryv -> celý převod do VP9 s alfou jen na procesoru, po ukončení znovu
+                # co 30 s) překryv = malý soubor (šipka, lajk odběr, obrázek), velké video nikdy
+                if mp and mp not in fidx and os.path.exists(mp) and os.path.splitext(mp)[1].lower() in OVL_EXT \
+                        and os.path.getsize(mp) <= OVL_MAX_B:
                     # 🖼️ překryvy: šipky, „lajk odběr“ (zelené pozadí → průhledná kopie), obrázky
                     try:
                         s, du, i = float(c.findtext("Start")), float(c.findtext("Duration")), float(c.findtext("In") or 0)
                     except Exception:  # noqa: BLE001
                         continue
-                    mf, t0 = _fps(c.findtext("MediaFrameRate")), s / TL_FPS
+                    t0 = s / TL_FPS  # In i keyframy jsou ve snímcích TIMELINE (viz _soubor)
                     if mp not in ext["_ovl"]:
                         ext["_ovl"].append(mp)
                     # šipky: i rotace (např. −233°) a oddělený zoom X/Y – jinak by šipka mířila úplně jinam
-                    ext["overlaye"].append([round(t0, 3), round((s + du) / TL_FPS, 3), ext["_ovl"].index(mp), round(i / mf, 3),
-                                            _tf(c, L, t0, i, mf), ti])
+                    ext["overlaye"].append([round(t0, 3), round((s + du) / TL_FPS, 3), ext["_ovl"].index(mp), round(i / TL_FPS, 3),
+                                            _tf(c, L, t0, i, TL_FPS), ti])
                     continue
                 if mp not in fidx:
                     nm0 = (c.findtext("Name") or "").strip()
@@ -526,8 +583,8 @@ def sestaveno(proj, fidx):
                     elif up.startswith("GLOW"):
                         ext["glow"].append([a, b])
                     if c.findtext("PrettyType") == "Adjustment Clip" or up.startswith("ZOOM") or up.startswith("CLICK"):
-                        i0, mf, t0 = float(c.findtext("In") or 0), _fps(c.findtext("MediaFrameRate")), s / TL_FPS
-                        f = _tf(c, L, t0, i0, mf)
+                        i0, t0 = float(c.findtext("In") or 0), s / TL_FPS
+                        f = _tf(c, L, t0, i0, TL_FPS)
                         f.pop("c", None)  # ořez adjustment clipu náhled nedělá
                         if f["z"] != 1.0 or f["x"] or f["y"] or f.get("r") or "zy" in f:
                             ext["upravy"].append([a, b, ti, f])
@@ -536,18 +593,20 @@ def sestaveno(proj, fidx):
                     s, du, i = float(c.findtext("Start")), float(c.findtext("Duration")), float(c.findtext("In") or 0)
                 except Exception:  # noqa: BLE001
                     continue
-                mf, t0 = _fps(c.findtext("MediaFrameRate")), s / TL_FPS
-                # keyframy (snímky zdroje) -> časy timeliny; kotva = zlomek šířky / výšky od středu, ořez L/P/N/D
-                f = _tf(c, L, t0, i, mf)
+                t0 = s / TL_FPS
+                # keyframy (snímky timeline) -> časy timeliny; kotva = zlomek šířky / výšky od středu, ořez L/P/N/D
+                f = _tf(c, L, t0, i, TL_FPS)
                 mk = _maska(c)
                 if mk:
                     f["m"] = mk  # ⬜ bílé označení – přehrávač kopii ořízne na věc, zbělí a rozzáří
-                kl.append([round(t0, 3), round((s + du) / TL_FPS, 3), fidx[mp], round(i / mf, 3), f])
+                kl.append([round(t0, 3), round((s + du) / TL_FPS, 3), fidx[mp], round(i / TL_FPS, 3), f])
+                hits += mp in fidx0  # k projektu patří podle TVÝCH zdrojů (ne podle videí přidaných z editu)
             if kl:
-                hits += len(kl)
                 vrstvy.append({"stopa": ti, "klipy": sorted(kl)})
         if hits < 10:
             continue  # sestavení jiného projektu
+        for mp in navic:
+            pridej(mp)
         zisk = {}
         for ti, tr in enumerate(d.tracks("audio"), 1):
             vols = sorted(v for c in L.Drt.items(tr) for v in [_fx(c, L).get((124, 95))] if isinstance(v, float))
@@ -562,13 +621,13 @@ def sestaveno(proj, fidx):
                     s, du, i = float(c.findtext("Start")), float(c.findtext("Duration")), float(c.findtext("In") or 0)
                 except Exception:  # noqa: BLE001
                     continue
-                mf, t0 = _fps(c.findtext("MediaFrameRate")), s / TL_FPS
+                t0 = s / TL_FPS  # In i keyframy ve snímcích timeline (dřív /fps souboru: zvuky 24 fps hrály 2,5× jinde)
                 vol = _fx(c, L).get((124, 95), 0.0)
                 if isinstance(vol, list):  # zesílení / zeslabení (keyframy) -> časy timeliny
-                    vol = [[round(t0 + (f - i) / mf, 3), round(x, 2)] for f, x in vol]
+                    vol = [[round(t0 + (f - i) / TL_FPS, 3), round(x, 2)] for f, x in vol]
                 if mp not in ext["_zvuky"]:
                     ext["_zvuky"].append(mp)
-                ext["zvuky"].append([round(t0, 3), round((s + du) / TL_FPS, 3), ext["_zvuky"].index(mp), round(i / mf, 3),
+                ext["zvuky"].append([round(t0, 3), round((s + du) / TL_FPS, 3), ext["_zvuky"].index(mp), round(i / TL_FPS, 3),
                                      vol if isinstance(vol, list) else round(vol, 2), ti, os.path.splitext(os.path.basename(mp))[0][:40]])
         ext["zvuky"].sort()
         zisk["soubor"] = os.path.basename(p)
@@ -590,9 +649,10 @@ PRIPRAVA = {}  # projekt -> {"hotovo": n, "celkem": n, "bezi": bool, "chyba": st
 
 
 def _ffmpeg(args):
-    # nižší priorita: převod nesmí brát výkon hře / OBS (BELOW_NORMAL_PRIORITY_CLASS)
+    # nižší priorita: převod nesmí brát výkon hře / OBS / Resolve – (24/11 „brutálně laguje procesor“) nejnižší
+    # (IDLE_PRIORITY_CLASS, dřív BELOW_NORMAL)
     r = subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", *args], capture_output=True, text=True, errors="replace",
-                       creationflags=0x4000 if os.name == "nt" else 0)
+                       creationflags=0x40 if os.name == "nt" else 0)
     return r.returncode == 0, r.stderr[-500:]
 
 
@@ -627,13 +687,14 @@ def _kopie_ok(p):
 def _proxy(src, dst, webka, ifps=None):
     # vlastní dočasný soubor pro každý převod: dřív po restartu serveru psaly dva ffmpegy do jednoho .part → rozbitá kopie
     tmp = f"{dst}.{os.getpid()}.{threading.get_ident()}.part.mp4"
-    # ifps: proměnlivá frekvence → obraz po snímcích (snímek N v čase N/ifps jako v Resolve), zvuk dál v reálném čase (taky jako Resolve)
+    # ifps: (od 16/12 se nepoužívá – Resolve bere i proměnlivou frekvenci podle SKUTEČNÉHO času, viz _soubor; kopie proto
+    # vždy v reálném čase) dřív: obraz po snímcích (snímek N v čase N/ifps)
     vf = (f"setpts=N/({ifps}*TB)," if ifps else "") + f"scale=-2:{360 if webka else 540}"
     common = ["-vf", vf, "-r", "30", "-g", "15", "-movflags", "+faststart"]
     # webka: bez zvuku (mikrofon jde z mic.wav, ať není dvakrát); hra: zvuk hry mono
     audio = ["-an"] if webka else ["-c:a", "aac", "-b:a", "96k", "-ac", "1"]
     for enc in (["-c:v", "h264_nvenc", "-preset", "p4", "-b:v", "700k" if webka else "1200k"],
-                ["-c:v", "libx264", "-preset", "veryfast", "-crf", "28"]):
+                ["-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-threads", "2"]):  # (24/11) procesor: 2 vlákna
         hw = ["-hwaccel", "auto"] if "nvenc" in enc[1] else []
         ok, err = _ffmpeg([*hw, "-i", src, "-map", "0:v:0", *([] if webka else ["-map", "0:a:0?"]), *common, *enc, *audio, tmp])
         if ok and _kopie_ok(tmp):
@@ -652,8 +713,8 @@ def priprav(proj):
     if st and st.get("bezi"):
         return
     d = projekt(proj)
-    todo = [f for f in d["_files"] if not os.path.exists(os.path.join(CACHE, f["id"] + ".mp4"))]
-    ovl = [(p, o) for p, o in zip(d.get("_ovl", []), d.get("ovl", [])) if not o["ready"]]
+    todo = [f for f in d["_files"] if not os.path.exists(os.path.join(CACHE, f["id"] + ".mp4")) and f["path"] not in NEPOVEDLO]
+    ovl = [(p, o) for p, o in zip(d.get("_ovl", []), d.get("ovl", [])) if not o["ready"] and p not in NEPOVEDLO]
     mic = d["_mic"]
     mic_dst = os.path.join(CACHE, proxy_name(mic) + ".m4a") if os.path.exists(mic) else None
     st = PRIPRAVA[proj] = {"hotovo": 0, "celkem": len(todo) + len(ovl) + (1 if mic_dst and not os.path.exists(mic_dst) else 0),
@@ -676,6 +737,7 @@ def priprav(proj):
                 ok, err = _proxy(f["path"], os.path.join(CACHE, f["id"] + ".mp4"), f["webka"], f.get("ifps"))
                 if not ok:
                     st["chyba"] = f"{f['name']}: {err}"
+                    NEPOVEDLO.add(f["path"])  # (24/11) ukončený / nepovedený převod se co 30 s znovu nespouští
                 st["hotovo"] += 1
             for p, o in ovl:  # šipky, lajk odběr: zelené pozadí pryč (průhledné .webm)
                 _pockej_na_obs(st)
@@ -683,6 +745,7 @@ def priprav(proj):
                 ok, err = _ovl_proxy(p, os.path.join(CACHE, o["id"] + ".webm"))
                 if not ok:
                     st["chyba"] = f"{o['name']}: {err}"
+                    NEPOVEDLO.add(p)  # (24/11) ukončený / nepovedený převod se co 30 s znovu nespouští
                 st["hotovo"] += 1
         finally:
             st["bezi"] = False

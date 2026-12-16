@@ -122,6 +122,30 @@ def penize():
     return rows
 
 
+DAB_CENY = r"S:\DABING\_pro_vyvojare\historie_cen.jsonl"
+
+
+def dabing_ceny():
+    """{video: {"usd": Claude $, "kc": Soniox Kč}} – přesná cena dabingu každého videa (DABING ji zapisuje po dokončení).
+    (16/12) pro 💵 zisk z videí na webu: log.txt má jen Claude, Soniox (přepis) se platí v Kč zvlášť."""
+    out = {}
+    try:
+        for ln in open(DAB_CENY, encoding="utf-8"):
+            try:
+                e = json.loads(ln)
+            except Exception:  # noqa: BLE001
+                continue
+            v = (e.get("video") or "").strip()
+            if not v:
+                continue
+            o = out.setdefault(v, {"usd": 0.0, "kc": 0.0})
+            o["usd"] = round(o["usd"] + float(e.get("claude_usd") or 0), 4)
+            o["kc"] = round(o["kc"] + float(e.get("soniox_kc") or 0), 2)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def kurz():
     try:
         sys.path.insert(0, r"S:\EDIT\tools")
@@ -144,7 +168,7 @@ def spocitej(zapsat=True):
     data = {"t": int(time.time() * 1000), "kurz": kurz(), "cas": cas,
             "penize_den": {d: r3(v) for d, v in sorted(den.items())}, "penize_projekt": {p: r3(v) for p, v in proj.items()},
             "penize_den_projekt": {d: {p: r3(v) for p, v in ps.items()} for d, ps in den_proj.items()},
-            "penize_celkem": r3(celkem)}
+            "penize_celkem": r3(celkem), "dabing_ceny": dabing_ceny()}
     if zapsat:
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

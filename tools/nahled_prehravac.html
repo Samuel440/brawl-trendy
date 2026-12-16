@@ -157,6 +157,8 @@ function buildLayers() {
     const ly = document.createElement('div'); ly.className = 'ly';
     const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto';
     const img = document.createElement('img'); img.className = 'ovimg';
+    // rozměr obrázku / videa je známý až po načtení → při pauze znovu umístit (obrázek na výšku = jiné posuny)
+    img.addEventListener('load', () => { if (!playing) tick(); }); vid.addEventListener('loadedmetadata', () => { if (!playing) tick(); });
     ly.append(vid, img);
     OVLS.push({stopa:+ti, clips:clips.sort((a, b) => a[0] - b[0]), div:ly, vid, img, cur:-1});
   }
@@ -308,16 +310,25 @@ function kv(v, t) {
 }
 // Resolve: bod p → R(rotace) · S(zoom X, zoom Y) · (p − kotva) + kotva + posun
 // (posun a kotva jako zlomek šířky / výšky, osa Y nahoru, rotace proti směru hodin); ořez z okrajů ještě před transformací
-function setFx(el, f, t) {
+// 📐 (16/12 „ap dodo“) obraz jiného tvaru než 16:9 (záznam mobilu na výšku, obrázek) Resolve vloží celý do plochy
+// (na výšku: plná výška, užší) a posun, kotva i ořez jsou podíly TÉTO vložené velikosti – ne celé plochy.
+// Dřív se brala celá šířka → mobil s posunem −1,18 odjel úplně mimo obraz.
+function fitOf(el, ar) {
+  const A = ar || (el.videoWidth ? el.videoWidth / el.videoHeight : el.naturalWidth ? el.naturalWidth / el.naturalHeight : 16 / 9), S = 16 / 9;
+  return A >= S ? [1, S / A] : [A / S, 1];
+}
+function setFx(el, f, t, ar) {
   const z = kv(f.z ?? 1, t), zy = f.zy != null ? kv(f.zy, t) : z, r = kv(f.r ?? 0, t), x = kv(f.x ?? 0, t), y = kv(f.y ?? 0, t),
     ax = kv(f.ax ?? 0, t), ay = kv(f.ay ?? 0, t), cr = (f.c || [0, 0, 0, 0]).map(v => kv(v, t));
-  el.style.transformOrigin = `${50 + ax * 100}% ${50 - ay * 100}%`;
-  el.style.transform = `translate(${x * 100}%, ${-y * 100}%)${r ? ` rotate(${-r}deg)` : ''} scale(${z}, ${zy})`;
-  el.style.clipPath = cr.some(v => v > 1e-4) ? `inset(${cr[2] * 100}% ${cr[1] * 100}% ${cr[3] * 100}% ${cr[0] * 100}%)` : '';
+  const [fw, fh] = el.tagName === 'DIV' ? [1, 1] : fitOf(el, ar), ox = (1 - fw) / 2, oy = (1 - fh) / 2;
+  el.style.transformOrigin = `${50 + ax * fw * 100}% ${50 - ay * fh * 100}%`;
+  el.style.transform = `translate(${x * fw * 100}%, ${-y * fh * 100}%)${r ? ` rotate(${-r}deg)` : ''} scale(${z}, ${zy})`;
+  el.style.clipPath = cr.some(v => v > 1e-4)
+    ? `inset(${(oy + cr[2] * fh) * 100}% ${(ox + cr[1] * fw) * 100}% ${(oy + cr[3] * fh) * 100}% ${(ox + cr[0] * fw) * 100}%)` : '';
 }
-function applyFx(el, c, t) {
+function applyFx(el, c, t, ar) {
   const f = c[4] || {}, box = el.parentElement;
-  setFx(el, f, t);
+  setFx(el, f, t, ar);
   // ⬜ bílé označení: v Resolve kopie hry s Magic Mask na věci + bílá úprava barev + GLOW → tady kopii oříznout
   // na rámeček věci (zlomky zdroje; video je „contain“ – telefon 2712×1220 má nahoře a dole pruhy), zbělit a rozzářit
   if (f.m && el.videoWidth) {
@@ -444,7 +455,19 @@ function tick() {
   let c2 = null;
   if (LAYERS.length) {
     // přesně podle sestaveného editu: každá vrstva svůj klip, zoom, posun, kotva, ořez
-    for (const L of LAYERS) { const c = syncTrack(L, L.clips, t); if (c) applyFx(L.els[L.a], c, t); if (L.stopa === 2) c2 = c; }
+    const act = [];
+    for (const L of LAYERS) { const c = syncTrack(L, L.clips, t); if (c) { applyFx(L.els[L.a], c, t, D.soubory[c[2]]?.ar); act.push([L, c]); } if (L.stopa === 2) c2 = c; }
+    // 🔁 stejný záznam na dvou stopách ve stejný moment (mobil na V7 + V8): spodní kopie je v editu rozmazané pozadí
+    // za ostrým mobilem (jako v exportu) a zvuk toho souboru hraje jen jednou (dřív by zněl dvakrát)
+    const slyset = new Set(), bpx = ($('#stage').clientWidth * 0.018).toFixed(1);
+    act.forEach(([L, c], k) => {
+      const el = L.els[L.a], src = c[3] + (t - c[0]), f = D.soubory[c[2]] || {};
+      const dup = act.slice(k + 1).some(([, h]) => h[2] === c[2] && Math.abs(h[3] + (t - h[0]) - src) < 0.25);
+      if (dup) { el.style.filter = `blur(${bpx}px) brightness(.85)`; el.dataset.dup = '1'; }
+      else if (el.dataset.dup) { el.style.filter = ''; delete el.dataset.dup; }
+      el.muted = !!(f.webka || (f.smix && D.mic_ready) || slyset.has(c[2]));
+      slyset.add(c[2]);
+    });
     syncOverlays(t); adjustLayers(t); stageFx(t); if (!WAIT) sounds(t);
   } else {
     syncTrack(tracks.v1, D.v1, t);
