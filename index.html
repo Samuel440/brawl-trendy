@@ -1208,13 +1208,17 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-16.207';
+const APP_VERSION = '2026-12-16.208';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
 const KV = new Map(); // klíč → JSON text
 var KV_OK = false;
-const inKV = k => KV_OK && KV_RX.test(k);
+// 🗓️ (16/12) MALÉ klíče (kalendář, uložené, nápady, koš…) se při startu načtou PŘED velkými (seznamy videí, body grafů,
+// archivy – desítky MB) → kalendář je na mobilu vidět hned, ne až po načtení všeho (dřív ~1 s jen prázdná hlavička)
+const KV_EARLY_RX = /^bt_(cal$|calg(_g_[a-z0-9_]+)?$|tomb$|my$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|drop(_g_[a-z0-9_]+)?$|folds(_g_[a-z0-9_]+)?$|block$|trash$|qs$|disc$|busy$|autoAt$)/;
+const KV_EARLY = new Set();
+const inKV = k => (KV_OK || KV_EARLY.has(k)) && KV_RX.test(k);
 const kvRaw = k => inKV(k) ? (KV.has(k) ? KV.get(k) : null) : localStorage.getItem(k);
 const kvKeys = () => [...new Set([...KV.keys(), ...Object.keys(localStorage)])];
 let kvPending = new Map(), kvTimer = null;
@@ -1234,7 +1238,8 @@ function kvDelete(k) { KV.delete(k); try { localStorage.removeItem(k); } catch {
 // při startu: načíst IndexedDB do paměti a jednorázově přestěhovat stará data z localStorage
 async function kvLoad() {
   const rows = await idbKv('readonly', st => ({keys:st.getAllKeys(), vals:st.getAll()}));
-  rows.keys.result.forEach((k, i) => KV.set(k, rows.vals.result[i]));
+  // (malé klíče už načetl kvLoadEarly – a mezitím je třeba kalendář mohl změnit → nepřepsat je starší verzí)
+  rows.keys.result.forEach((k, i) => { if (!KV_EARLY.has(k)) KV.set(k, rows.vals.result[i]); });
   KV_OK = true;
   // co je ještě v localStorage (stará verze, nebo zápis, než se IndexedDB načetla), se SLOUČÍ s IndexedDB –
   // nikdy ji nepřepíše (jinak by třeba prázdná blokace nebo malý seznam smazaly ten velký)
@@ -1246,6 +1251,14 @@ async function kvLoad() {
   }
   clearTimeout(kvTimer); await kvFlush();
   moved.forEach(k => localStorage.removeItem(k));
+}
+async function kvLoadEarly() {
+  const keys = (await idbKv('readonly', st => st.getAllKeys())).filter(k => KV_EARLY_RX.test(k));
+  if (KV_OK || !keys.length) return false;
+  const reqs = await idbKv('readonly', st => keys.map(k => st.get(k)));
+  if (KV_OK) return false; // celé načtení bylo rychlejší
+  keys.forEach((k, i) => { if (reqs[i].result != null) { KV.set(k, reqs[i].result); KV_EARLY.add(k); } });
+  return true;
 }
 
 // ---------- Stav ----------
@@ -1921,7 +1934,8 @@ function syncPri(k) {
   if (k === akey(S.country)) return 5;
   if (/^bt_c_/.test(k)) {
     if (!PRI_ORD || Date.now() - PRI_AT > 2000) { PRI_ORD = countryOrder().map(c => c.id); PRI_AT = Date.now(); }
-    return 6 + Math.max(0, PRI_ORD.indexOf(k.split('_')[2])) / 100;
+    // (16/12) nejdřív Novinky VŠECH států (malé, klik na stát je pak hned), teprve potom jejich Týdny, Měsíce…
+    return (k.endsWith('_day') ? 6 : 7) + Math.max(0, PRI_ORD.indexOf(k.split('_')[2])) / 100;
   }
   if (/^bt_arch_/.test(k)) return 9;
   if (/^bt_h_/.test(k)) return 5.5; // (16/12) body grafů hned po otevřeném státu – dřív úplně nakonec (mobil čekal minuty)
@@ -6771,8 +6785,8 @@ function savedIdeasHtml(who = meWho()) {
       ${s.a && s.b ? `<a href="${ytUrl(s.a.id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${esc(s.a.id)}/default.jpg" width="64" alt=""></a><span class="plus">+</span><a href="${ytUrl(s.b.id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${esc(s.b.id)}/default.jpg" width="64" alt=""></a>`
         : s.cal ? calPics(s.cal) : '<span class="ideaicon" title="Vlastní nápad">✍️</span>'}
       <div class="grow"><div class="ch">${s.a && s.b ? `${esc(s.a.t)} <b>+</b> ${esc(s.b.t)} · ` : s.cal ? `🗓️ Z kalendáře${calInfo(s.cal) ? ' · ' + calInfo(s.cal) : ''} · ` : 'Vlastní nápad · '}${fmtDate(s.at)}</div>
-        ${s.a && s.b ? `<input class="mixnote" ${ro ? 'disabled' : `data-mixnote="${i}"`} value="${esc(s.note)}" placeholder="${ro ? '' : 'Můj nápad…'}">`
-          : `<textarea class="mixnote" rows="${s.cal ? Math.min(8, Math.max(2, String(s.note || '').split('\n').length)) : 2}" ${ro ? 'disabled' : `data-mixnote="${i}"`}>${esc(s.note)}</textarea>`}</div>
+        ${s.a && s.b ? `<input class="mixnote" ${ro ? 'disabled' : `data-mixnote="${i}" data-mixat="${s.at}"`} value="${esc(s.note)}" placeholder="${ro ? '' : 'Můj nápad…'}">`
+          : `<textarea class="mixnote" rows="${s.cal ? Math.min(8, Math.max(2, String(s.note || '').split('\n').length)) : 2}" ${ro ? 'disabled' : `data-mixnote="${i}" data-mixat="${s.at}"`}>${esc(s.note)}</textarea>`}</div>
       ${ro ? '' : foldBtn('ideas', 'idea', s.at, s)}${isOwner() ? `<button data-mixcal="${i}" title="${s.cal ? 'Zpátky do kalendáře (vybereš den) – z nápadů zmizí' : 'Do kalendáře (nápad = název, videa = inspirace)'}">🗓️</button>` : ''}${ro ? '' : ordBtns('idea', s.at) + `<button data-mixdel="${i}" title="Smazat">✖</button>`}</div>`).join('');
   return rows ? `<div class="blist">${rows}</div>` : '';
 }
@@ -6973,6 +6987,8 @@ const IDEA_TILES = {
   ever:{name:'Evergreen', c1:'#b7860b', c2:'#f4d03f', img:`<svg viewBox="0 0 64 64"><path d="M18 8h28v14a14 14 0 01-28 0z" fill="#fff"/><path d="M18 12H8c0 10 5 14 11 14M46 12h10c0 10-5 14-11 14" stroke="#fff" stroke-width="4" fill="none"/><rect x="28" y="36" width="8" height="10" fill="#fff"/><rect x="18" y="46" width="28" height="8" rx="3" fill="#fff"/><path d="M32 13l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z" fill="#b7860b"/></svg>`},
 };
 function renderIdeas() {
+  if (mainHeld()) { MAIN_LATER = true; return; } // ✍️ píšeš → překreslí se, až pole opustíš
+  if (bootWait()) { renderMain(); return; }
   // data států až na vyžádání (Celá doba = desítky tisíc videí) – přehled dlaždic je pak okamžitý
   const day = {get list() { return gather('day').list; }}, week = {get list() { return gather('week').list; }}, all = {get list() { return gather('all').list; }}, month = {get list() { return gather('month').list; }};
   const total = COUNTRIES.length - 1;
@@ -7137,8 +7153,12 @@ function show(force = false) {
   // 👀 režim „jen prohlížet“ (bez API klíče): všechno z Disku, z YouTube se nic nestahuje
   if (!hasAccess()) { renderSetup(); return; }
   renderHeader();
+  if (bootWait()) { renderMain(); return; } // (data se ještě načítají – záložka se ukáže sama, až budou)
   if (S.period === 'ideas') renderIdeas(); else showCountry(force);
 }
+// 🗓️ (16/12) při startu je chvíli načtený jen kalendář (malé klíče) – jiné záložky počkají na celé načtení dat
+var BOOT_OK = false;
+const bootWait = () => !BOOT_OK && !S.view && S.period !== 'cal';
 function rerender() {
   if (!S.view) renderHeader();
   renderMain();
@@ -7161,7 +7181,14 @@ addEventListener('scroll', applyStick, {passive:true}); // pojistka: přepočet 
 { const ro = new ResizeObserver(() => applyStick()); ro.observe($('header')); for (const el of $('header').children) ro.observe(el); }
 addEventListener('resize', applyStick);
 function renderMain() {
+  if (mainHeld()) { MAIN_LATER = true; return; } // ✍️ píšeš → překreslí se, až pole opustíš
+  const keep = editsKeep();
+  renderMainNow();
+  if (keep?.length) editsBack(keep);
+}
+function renderMainNow() {
   STICK = S.view ? null : stickFor(); // Nastavení si nastaví '.setnav' samo
+  if (bootWait()) { applyStick(); $('#main').innerHTML = '<div class="empty">⏳ Načítám uložená data…</div>'; return; }
   // v kalendáři vyhledávání nic nedělá → schovat
   $('header .search').style.display = (S.period === 'cal' || S.period === 'vyr') && !S.view ? 'none' : '';
   if (S.period !== 'cal' || S.view) $('#calState').innerHTML = ''; // „kalendář NENÍ aktuální“ jen u kalendáře
@@ -7876,6 +7903,7 @@ function vyrKontrola(d) {
     <div class="kvlist">${list.map(row).join('') || '<div class="ch">Nic.</div>'}</div></div>`;
 }
 function renderVyroba() {
+  if (mainHeld()) { MAIN_LATER = true; return; } // ✍️ píšeš (třeba téma ntfy) → překreslí se, až pole opustíš
   if (!isOwner()) { $('#main').innerHTML = '<div class="empty">Výroba je jen pro Samka.</div>'; return; }
   const open = [...document.querySelectorAll('#main .vyrlog')].map(x => x.open);
   const noDrive = REMOTE !== DRIVE_BACKEND;
@@ -7943,9 +7971,18 @@ async function autoRefresh() {
 // nová videa sledovaných kanálů najde robot přes RSS zdarma). Nejvýš do 60 % denních dotazů, ať zbyde na klikání.
 // Kliknutí na stát pak ukáže čerstvá data hned (dřív se čekalo ~15 s). Když jiné zařízení stát právě obnovilo,
 // vezme se jeho výsledek z Disku. Při tvém kliknutí / načítání otevřeného státu se počká, ať se nic nepere.
-const BG = {busy:false, at:0, msg:''};
-// jen Novinky 24 h – nová videa se z nich samy přelijí do Týdne a Měsíce (mergeInto níž); Týden/Měsíc nic nového nepřinesou
-const BG_PERIODS = ['day'];
+// (16/12) „pořád se Německo po kliknutí načítá“: dřív se na pozadí obnovovalo jen jednou za hodinu, ale stát zastaral
+// už po 30 min (interval) → klik pak zase čekal. Teď se kontroluje co 5 min a stát se obnoví KOUSEK PŘED zastaráním
+// (Novinky; pak i Týden, když je dost kvóty). Když robot na Googlu stojí, stránka na pozadí sama dotáhne i nová videa
+// sledovaných kanálů (co 3 h na stát) a nejnovější videa hledáním (jen do limitu, ať zbyde na klikání).
+// Na PC běží i se stránkou v jiné kartě (na mobilu ne – baterie).
+const BG = {busy:false, at:0, msg:'', ch:{}};
+// Novinky 24 h – nová videa se z nich samy přelijí do Týdne a Měsíce (mergeInto níž); Týden jen počty zhlédnutí
+const BG_PERIODS = ['day', 'week'];
+const BG_EVERY = 5 * 60e3;
+const bgHidden = () => document.hidden && isTouch();
+// robot na Googlu hledá nová videa (zvoneček + nejnovější)? (stav z jeho webové adresy, jinak z jeho zápisu na Disku)
+const robotAlive = () => Date.now() - Math.max(RBT.st?.zvonecek || 0, lsMemo('bt_new', {})?._robot?.at || 0) < 45 * 60e3;
 function bgNote(t) {
   BG.msg = t;
   let el = document.querySelector('#bgWarm');
@@ -7954,32 +7991,47 @@ function bgNote(t) {
   el.textContent = t;
 }
 async function bgWarm() {
-  if (BG.busy || !S.key || REMOTE !== DRIVE_BACKEND || !SYNC.ok || driveGate() || document.hidden) return;
+  if (BG.busy || !S.key || REMOTE !== DRIVE_BACKEND || !SYNC.ok || driveGate() || bgHidden()) return;
   BG.busy = true; BG.at = Date.now();
   let hotovo = 0, zmeneno = false;
   try {
-    // pořadí podle tvých záložek států (🇨🇿 Česko první, pak angličtina…) – co máš nejvíc po ruce, je čerstvé nejdřív
-    const fronta = countryOrder().flatMap(c => BG_PERIODS.map(p => [c, p]));
+    // pořadí podle tvých záložek států (🇨🇿 Česko první, pak angličtina…) – co máš nejvíc po ruce, je čerstvé nejdřív;
+    // nejdřív Novinky všech států, pak Týdny
+    const fronta = BG_PERIODS.flatMap(p => countryOrder().map(c => [c, p]));
+    // obnovit KOUSEK PŘED zastaráním (klik pak nic nenačítá): při intervalu 30 min už po 22 min
+    const fresh = Math.max(10, S.interval - 8) * 60e3;
     for (const [c, p] of fronta) {
-      // počkat, než doběhne načítání otevřeného státu / tvoje kliknutí, a nic nedělat se skrytou stránkou
+      // počkat, než doběhne načítání otevřeného státu / tvoje kliknutí, a na mobilu nic nedělat se skrytou stránkou
       // (27/11) + když zrovna posouváš / klikáš, taky počkat – na pozadí se má načítat jen v klidu, ať nic nesekne
-      while ((AUTO_BUSY || loadBusy() || document.hidden || Date.now() - Math.max(LAST_SCROLL, LAST_TAP) < 2000) && Date.now() - BG.at < 30 * 60e3) await new Promise(r => setTimeout(r, 700));
+      while ((AUTO_BUSY || loadBusy() || bgHidden() || Date.now() - Math.max(LAST_SCROLL, LAST_TAP) < 2000) && Date.now() - BG.at < 30 * 60e3) await new Promise(r => setTimeout(r, 700));
       if (!S.key || REMOTE !== DRIVE_BACKEND) break;
       // 🩹 (28/11) Týden/Měsíc každého státu jednou za návštěvu doplnit o videa, která z nich dřív vypadla (jsou v Archivu)
       for (const hp of ['week', 'month']) if (!HEALED.has(c.id + hp)) { await syncBreath(); if (healFromArchive(c.id, hp)) zmeneno = true; }
       let set = getSet(c.id, p);
-      if (!set || Date.now() - set.ts < S.interval * 60e3 || busyElsewhere(c.id)) continue; // čerstvé / nikdy nenačtené (to stojí hledání) / načítá jiné zařízení
+      const robot = robotAlive();
+      // robot stojí → nová videa sledovaných kanálů (bez hledání) a nejnovější videa (hledání) obstará stránka sama
+      const kanaly = p === 'day' && !robot && Date.now() - (BG.ch[c.id] || 0) >= 3 * 3600e3 && dotazyDnes() < QUERY_MAX * 0.4;
+      const nejnovejsi = p === 'day' && set && newestDue(c) && searchLeft() && searchesToday() < NEWEST_CAP - 15;
+      if (!set || busyElsewhere(c.id)) continue; // nikdy nenačtené (to stojí hledání) / načítá jiné zařízení
+      const limit = p === 'day' ? fresh : S.interval * 60e3;
+      if (Date.now() - set.ts < limit && !kanaly && !nejnovejsi) continue; // čerstvé
+      if (p !== 'day' && dotazyDnes() > QUERY_MAX * 0.5) continue; // Týden jen když je kvóty dost
       bgNote(`🔄 na pozadí: ${c.name} – ${PERIODS[p].label} (${++hotovo})`);
       try {
         // (jen soubor tohohle státu, ne celý Disk – to by čekalo i na body grafů)
-        if (await diskNewer(ckey(c.id, p), set.ts)) { await pullKeys([ckey(c.id, p)]).catch(() => {}); set = getSet(c.id, p); if (Date.now() - set.ts < S.interval * 60e3) continue; }
+        if (await diskNewer(ckey(c.id, p), set.ts)) { await pullKeys([ckey(c.id, p)]).catch(() => {}); set = getSet(c.id, p); if (Date.now() - set.ts < limit && !kanaly && !nejnovejsi) continue; }
         if (dotazyDnes() > QUERY_MAX * 0.6) break; // šetřit kvótu na tvoje kliknutí
-        const nove = await refreshLight(c, p, set, false);
-        // ukládání po krocích s chvilkou pro prohlížeč mezi nimi (každý krok = velký seznam)
-        await syncBreath(); putSet(c.id, p, nove);
-        if (p === 'day') { await syncBreath(); mergeInto(c.id, 'week', nove.items); }
-        await syncBreath(); mergeInto(c.id, 'month', nove.items);
-        archive(c.id, nove.items);
+        if (Date.now() - set.ts >= limit || kanaly) {
+          if (kanaly) BG.ch[c.id] = Date.now();
+          const nove = await refreshLight(c, p, set, kanaly);
+          // ukládání po krocích s chvilkou pro prohlížeč mezi nimi (každý krok = velký seznam)
+          await syncBreath(); putSet(c.id, p, nove);
+          if (p === 'day') { await syncBreath(); mergeInto(c.id, 'week', nove.items); }
+          await syncBreath(); mergeInto(c.id, 'month', nove.items);
+          archive(c.id, nove.items);
+        }
+        // 🕐 nejnovější videa (to by jinak hledal až tvůj klik) – jen když robot nehledá
+        if (nejnovejsi && newestDue(c)) { await syncBreath(); await newestSearch(c); }
         zmeneno = true;
         // ⚡ hned vidět: koukáš na ten stát → překreslit seznam (Týden/Měsíc se doplnily taky); tlačítka států vždy
         if (S.country === c.id && TIME_PERIODS.includes(S.period) && !S.view) calmRerender();
@@ -7996,7 +8048,7 @@ async function bgWarm() {
 const loadBusy = () => !!document.querySelector('#loadNote');
 // dnešní dotazy MÉHO klíče (všechna moje zařízení dohromady – sdílené počítadlo bt_qs)
 const dotazyDnes = () => { const d = ptDate(), me = meWho(); return Object.values(ls('bt_qs', {})).filter(e => e.d === d && (e.who || '') === me).reduce((a, e) => a + (e.q || 0), 0); };
-setInterval(() => { if (!BG.busy && Date.now() - BG.at >= Math.max(60, S.interval) * 60e3) bgWarm(); }, 20e3);
+setInterval(() => { if (!BG.busy && Date.now() - BG.at >= BG_EVERY) bgWarm(); }, 20e3);
 
 setInterval(() => {
   updateUpdated();
@@ -8030,6 +8082,7 @@ document.addEventListener('click', e => {
   if (b.dataset.fitem) { pickFolds(foldTab(), b.dataset.fitem, b.dataset.fkey); return; } // 📁 u položky
   if (b.id === 'btnIdeaSave') {
     const t = $('#ideaText').value.trim(); if (!t) return;
+    $('#ideaText').value = ''; // (uložený → pole prázdné, rozepsaný text se už nevrací)
     ss(mixKey(), [{note:t, at:Date.now(), fs:curFolds('ideas')}, ...ls(mixKey(), [])]);
     if (REMOTE === DRIVE_BACKEND) { clearTimeout(SYNC.timer); syncPush(); }
     logEvent(`💡 nový nápad: ${shortT(t)}`); renderMain(); return;
@@ -8212,7 +8265,8 @@ document.addEventListener('toggle', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'q') onSearchInput(e.target.value);
   // poznámka u uloženého nápadu se ukládá rovnou při psaní (bez překreslení)
-  if (e.target.dataset.mixnote !== undefined) { const s = ls(mixKey(), []); s[+e.target.dataset.mixnote].note = e.target.value; ss(mixKey(), s); }
+  // (16/12: nápad podle času vzniku, ne podle pořadí – během psaní mohl z Disku přibýt jiný nápad a pořadí se posunulo)
+  if (e.target.dataset.mixnote !== undefined) { const s = ls(mixKey(), []), at = +e.target.dataset.mixat; const x = (at && s.find(y => y.at === at)) || s[+e.target.dataset.mixnote]; if (x) { x.note = e.target.value; ss(mixKey(), s); } }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mixNote') $('#btnMixSave').click(); if (e.key === 'Enter' && e.target.id === 'myInput') $('#btnMyLoad').click(); });
 document.addEventListener('change', e => {
@@ -8293,10 +8347,58 @@ addEventListener('touchmove', () => { LAST_SCROLL = Date.now(); }, {passive:true
 addEventListener('wheel', () => { LAST_SCROLL = Date.now(); }, {passive:true});
 addEventListener('pointerdown', () => { LAST_TAP = Date.now(); }, {passive:true, capture:true});
 addEventListener('keydown', () => { LAST_TAP = Date.now(); }, {passive:true, capture:true});
+// ✍️ (16/12) PSANÍ SE NIKDY NEPŘERUŠÍ: po otevření webu se stránka překreslí několikrát (Disk, robot, obnova státu)
+// a rozepsaný nápad zmizel. Teď: když píšeš do pole na stránce, překreslení z načítání počká, až pole opustíš
+// (nebo 60 s nic nenapíšeš) – a rozepsaný text i kurzor překreslení přežijí. Tvoje vlastní kliknutí překreslí hned jako dřív.
+var USER_AT = 0, EDIT_AT = 0, MAIN_LATER = false, KEEP_FORCE = false;
+const EDIT_SEL = 'textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=number], input[type=tel], [contenteditable="true"], [contenteditable=""]';
+const editEl = el => el && el !== document.body && el.matches?.(EDIT_SEL) && !el.disabled && !el.readOnly ? el : null;
+// (jen klik na tlačítko / odkaz / přepínač – ťuknutí do prázdna se nepočítá: na PC třeba spustí připojení Disku a to
+//  by rozepsaný text smazalo)
+addEventListener('click', e => { if (e.target.closest?.('button, a[href], summary, label, select, [role=button], [data-period], [data-country], input[type=checkbox], input[type=radio]')) USER_AT = Date.now(); }, true);
+addEventListener('focusin', e => { if (editEl(e.target)) EDIT_AT = Date.now(); }, true);
+addEventListener('input', e => { if (editEl(e.target)) EDIT_AT = Date.now(); }, true);
+// (odložené překreslení – i když přišlo hned po ťuknutí mimo pole – rozepsaný text vždy zachová)
+const mainLater = () => { if (MAIN_LATER && !mainHeld()) { MAIN_LATER = false; KEEP_FORCE = true; calmRerender(); } };
+addEventListener('focusout', e => { if (MAIN_LATER && editEl(e.target)) setTimeout(mainLater, 400); }, true);
+setInterval(mainLater, 5000);
+// píšeš teď do pole uvnitř stránky? (překreslení, které nespustilo tvoje kliknutí, počká)
+function mainHeld() {
+  const a = editEl(document.activeElement);
+  return !!a && !!a.closest('#main') && Date.now() - USER_AT > 1500 && Date.now() - EDIT_AT < 60e3;
+}
+// rozepsaný text (a kurzor) z polí stránky, ať ho překreslení z načítání nesmaže
+// (po tvém kliknutí se kreslí načisto – třeba uložený nápad má mít pole zase prázdné)
+function editKey(el) {
+  if (el.id) return '#' + CSS.escape(el.id);
+  const a = [...el.attributes].filter(x => x.name.startsWith('data-') || x.name === 'name').map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('');
+  return a ? el.tagName.toLowerCase() + a : null;
+}
+function editsKeep() {
+  const force = KEEP_FORCE; KEEP_FORCE = false;
+  const m = document.getElementById('main'); if (!m || (Date.now() - USER_AT < 1500 && !force)) return null;
+  const out = [];
+  for (const el of m.querySelectorAll(EDIT_SEL)) {
+    if (el.isContentEditable || typeof el.value !== 'string') continue;
+    const focus = el === document.activeElement;
+    if (!focus && el.value === el.defaultValue) continue;
+    const k = editKey(el); if (k) out.push({k, val:el.value, focus, s:el.selectionStart, e:el.selectionEnd});
+  }
+  return out;
+}
+function editsBack(keep) {
+  const m = document.getElementById('main');
+  for (const x of keep) {
+    let el = null; try { el = m.querySelector(x.k); } catch {}
+    if (!el || typeof el.value !== 'string') continue;
+    if (el.value === el.defaultValue && el.value !== x.val) el.value = x.val;
+    if (x.focus && document.activeElement !== el) { try { el.focus({preventScroll:true}); el.setSelectionRange?.(x.s, x.e); } catch {} }
+  }
+}
 function calmRerender() {
   clearTimeout(CALM_T);
   // počkat, až se 1,5 s nescrolluje (a nikdo nepíše do pole na stránce)
-  const typing = document.activeElement?.closest?.('#main') && document.activeElement.matches('input, textarea');
+  const typing = mainHeld();
   // ↕️ ani během přetahování (překreslení by táhnutý řádek vyměnilo a puštění by nic neudělalo)
   if (Date.now() - LAST_SCROLL < 1500 || typing || DRAG || TD.on) { CALM_T = setTimeout(calmRerender, 800); return; }
   if (!hasAccess()) return;
@@ -8305,12 +8407,22 @@ function calmRerender() {
 // start: nejdřív načíst velká data z IndexedDB (a poprvé je tam přestěhovat z localStorage), pak teprve kreslit
 (async () => {
   if (driveSilent()) return; // ⚡ tiché přihlášení – stránka se za chvilku vrátí už připojená (nic zbytečně nenačítat)
-  const load = kvLoad().catch(e => console.warn('IndexedDB nejde, jedu z localStorage', e));
+  // 🗓️ (16/12) kalendář (a záložky) HNED z malých klíčů (pár desítek ms) – teprve pak velká data (seznamy videí, grafy:
+  // na mobilu i vteřiny). Klik na jinou záložku jde hned; ta se ukáže, až jsou data načtená (ne prázdná – to by pálilo hledání).
+  const early = kvLoadEarly().catch(() => false);
+  const load = early.then(() => kvLoad()).catch(e => console.warn('IndexedDB nejde, jedu z localStorage', e));
+  early.then(ok => {
+    if (!ok || BOOT_OK || !hasAccess()) return;
+    const tok = loadTok(); if (tok && ls('bt_gdrive', false) && gClientId()) { DRIVE.token = tok.t; DRIVE.exp = tok.exp; } // („načítám“ místo červeného „nepřipojeno“)
+    readCalLink();
+    renderHeader(); renderMain();
+  }).catch(e => console.warn('rychlý start', e));
   // když IndexedDB do 2,5 s neodpoví (blokuje ji jiná karta), kreslíme z localStorage a přepneme se, až bude
   // nikdy nekreslit (a hlavně nestahovat z YouTube) s prázdnými daty jen proto, že IndexedDB ještě neodpověděla –
   // stránka by si myslela, že nic nemá, a pálila by hledání
   const ready = await Promise.race([load.then(() => true), new Promise(r => setTimeout(() => r(false), 2500))]);
   if (!ready) { status('⏳ Čekám na úložiště prohlížeče… (když to trvá, zavři ostatní karty Brawl Trendy)'); await load; status(''); }
+  BOOT_OK = true;
   // požádat prohlížeč, ať data stránky nikdy sám nemaže (při nedostatku místa apod.)
   navigator.storage?.persist?.().catch(() => {});
   cleanupRemovedCountries();
