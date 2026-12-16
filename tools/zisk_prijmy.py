@@ -214,10 +214,11 @@ def stahni(tok=None):
     ids += [i["contentDetails"]["videoId"] for i in r.get("items", []) if i["contentDetails"]["videoId"] not in ids]
     videa = {}
     for i in range(0, len(ids), 50):
-        r = _get("https://www.googleapis.com/youtube/v3/videos?part=snippet,fileDetails&id=" + ",".join(ids[i:i + 50]), tok)
+        r = _get("https://www.googleapis.com/youtube/v3/videos?part=snippet,fileDetails,status&id=" + ",".join(ids[i:i + 50]), tok)
         for v in r.get("items", []):
+            # priv: web soukromá videa vůbec neukazuje (16/12 „ať se tam neukazují soukromá videa“)
             videa[v["id"]] = {"t": v["snippet"]["title"], "file": (v.get("fileDetails") or {}).get("fileName", ""),
-                              "pub": v["snippet"]["publishedAt"]}
+                              "pub": v["snippet"]["publishedAt"], "priv": (v.get("status") or {}).get("privacyStatus", "")}
     data = {"v": 1, "at": int(time.time() * 1000), "den": den, "mena": "CZK", "dny": dny, "obdobi": obdobi, "videa": videa}
     _pis(KOPIE, data)
     if os.path.isdir(os.path.dirname(VYSTUP_SLOZKA)):  # G: připojený

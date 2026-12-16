@@ -123,6 +123,7 @@ def penize():
 
 
 DAB_CENY = r"S:\DABING\_pro_vyvojare\historie_cen.jsonl"
+DAB_KURZ_KC = 24.4  # = KURZ_KC v S:\DABING\_pro_vyvojare\dabing.py (tím DABING násobí dolary Sonioxu na soniox_kc)
 
 
 def dabing_ceny():
@@ -138,9 +139,11 @@ def dabing_ceny():
             v = (e.get("video") or "").strip()
             if not v:
                 continue
-            o = out.setdefault(v, {"usd": 0.0, "kc": 0.0, "den": ""})
+            o = out.setdefault(v, {"usd": 0.0, "kc": 0.0, "soniox_usd": 0.0, "den": ""})
             o["usd"] = round(o["usd"] + float(e.get("claude_usd") or 0), 4)
             o["kc"] = round(o["kc"] + float(e.get("soniox_kc") or 0), 2)
+            # Soniox se platí v dolarech – DABING ho do Kč převádí pevným kurzem KURZ_KC; web ho přepočte kurzem dne platby
+            o["soniox_usd"] = round(o["soniox_usd"] + float(e.get("soniox_kc") or 0) / DAB_KURZ_KC, 4)
             o["den"] = max(o["den"], str(e.get("datum") or "")[:10])  # (zisk za období: kdy se za dabing platilo)
     except Exception:  # noqa: BLE001
         pass
@@ -190,8 +193,56 @@ def kurz():
 # (sedí s konzolí na cent), ale každé dobití kreditu má navíc 21 % DPH (kredit $20 → faktura $24.20, dobití ~$10 → ~$12.2)
 # a banka převádí dolary dráž než ČNB (platba $3.94 = 96 Kč, dobití ~$12.2 ≈ 300 Kč → ~24,4 Kč/$, tj. ČNB + ~6,5 %).
 # Web proto Claude (AUTO EDIT i dabing) převádí přes kc_za_usd_api, ne přes holý kurz ČNB.
+# Přirážka banky ze SKUTEČNÉ platby kartou 27. 11. 2026: $3.94 = 96 Kč při ČNB 22,312 → 96 / 3.94 / 22.312 = 1.092.
+# (Další platby z výpisu – datum + Kč + $ – ji zpřesní; teď je to ±0,5 % kvůli zaokrouhlení 96 Kč.)
 DPH_API = 1.21
-BANKA_PRIRAZKA = 1.065
+BANKA_PRIRAZKA = 1.092
+
+# 📅 (16/12 uživatel: „kurz ať se 1:1 přesně upravuje jak se mění v realitě“) každý den svým kurzem ČNB – ne dnešním
+# kurzem i pro staré útraty. Celoroční kurzovní lístek ČNB (jeden malý soubor na rok), v cache, obnova co 3 h.
+CNB_ROK = "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/rok.txt?rok={}"
+KURZY_CACHE = r"S:\EDIT\_cache\cnb_usd.json"
+
+
+def kurzy_usd(od):
+    """{den 'YYYY-MM-DD': Kč za 1 USD podle ČNB} od dne `od` do dneška (jen pracovní dny – víkend/svátek = poslední předchozí)."""
+    import urllib.request
+    try:
+        with open(KURZY_CACHE, encoding="utf-8") as f:
+            c = json.load(f)
+    except Exception:  # noqa: BLE001
+        c = {}
+    k = dict(c.get("k") or {})
+    dnes = dt.date.today()
+    roky = range(int(od[:4]), dnes.year + 1)
+    chybi = [r for r in roky if r == dnes.year or not any(d.startswith(f"{r}-12") for d in k)]  # minulé roky se nemění
+    if chybi and (time.time() - c.get("at", 0) > 3 * 3600 or any(r != dnes.year for r in chybi)):
+        for r in chybi:
+            try:
+                txt = urllib.request.urlopen(CNB_ROK.format(r), timeout=15).read().decode("utf-8")
+            except Exception:  # noqa: BLE001
+                continue
+            i, n = None, 1
+            for ln in txt.splitlines():
+                p = ln.strip().split("|")
+                if p[0] == "Datum":  # hlavička (může se v roce změnit seznam měn)
+                    i = next((j for j, h in enumerate(p) if h.endswith(" USD")), None)
+                    n = int(p[i].split()[0]) if i is not None else 1
+                elif i is not None and len(p) > i and p[0].count(".") == 2:
+                    try:
+                        d_, m_, y_ = p[0].split(".")
+                        k[f"{y_}-{m_.zfill(2)}-{d_.zfill(2)}"] = round(float(p[i].replace(",", ".")) / n, 4)
+                    except ValueError:
+                        pass
+        try:
+            os.makedirs(os.path.dirname(KURZY_CACHE), exist_ok=True)
+            with open(KURZY_CACHE, "w", encoding="utf-8") as f:
+                json.dump({"at": time.time(), "k": k}, f)
+        except Exception:  # noqa: BLE001
+            pass
+    # i poslední kurz PŘED `od` (útrata o víkendu na začátku okna)
+    pred = max((d for d in k if d < od), default=None)
+    return {d: v for d, v in sorted(k.items()) if d >= od or d == pred}
 
 
 def spocitej(zapsat=True):
@@ -204,11 +255,19 @@ def spocitej(zapsat=True):
         den_proj.setdefault(d, {}).setdefault(p, {"edit": 0.0, "dabing": 0.0})[druh] += usd
         celkem[druh] += usd
     r3 = lambda x: {k: round(v, 3) for k, v in x.items()}  # noqa: E731
-    k = kurz()
-    data = {"t": int(time.time() * 1000), "kurz": k, "kc_za_usd_api": round(k * BANKA_PRIRAZKA * DPH_API, 3), "cas": cas,
+    dc = dabing_ceny()
+    od = min([d for d in den] + [v.get("den") for v in dc.values() if v.get("den")]
+             + [(dt.date.today() - dt.timedelta(days=DNI)).isoformat()])
+    try:
+        ku = kurzy_usd(od)
+    except Exception:  # noqa: BLE001
+        ku = {}
+    k = ku[max(ku)] if ku else kurz()
+    nas = round(BANKA_PRIRAZKA * DPH_API, 5)
+    data = {"t": int(time.time() * 1000), "kurz": k, "kc_za_usd_api": round(k * nas, 3), "kc_nasobek": nas, "soniox_nasobek": BANKA_PRIRAZKA, "kurzy_usd": ku, "cas": cas,
             "penize_den": {d: r3(v) for d, v in sorted(den.items())}, "penize_projekt": {p: r3(v) for p, v in proj.items()},
             "penize_den_projekt": {d: {p: r3(v) for p, v in ps.items()} for d, ps in den_proj.items()},
-            "penize_celkem": r3(celkem), "dabing_ceny": dabing_ceny(), "predplatne": predplatne()}
+            "penize_celkem": r3(celkem), "dabing_ceny": dc, "predplatne": predplatne()}
     if zapsat:
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
