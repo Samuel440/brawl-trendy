@@ -460,6 +460,13 @@ def spocitej(zapsat=True):
         data["nahravky"], data["nahravky_den"] = nh["projekt"], nh["den"]
     except Exception:  # noqa: BLE001
         data["nahravky"], data["nahravky_den"] = {}, {}
+    # ⏱️ od kdy je čas přesný (sledování vyroba_sledovani.py). Dřívější dny jsou jen odhad ze záloh Resolve – ten
+    # po projektech nesedí (Resolve staré zálohy promazává: 24h klárka život 13,7 h přesně vs 1,5 h ze záloh),
+    # takže web z nich hodinovku nepočítá.
+    try:
+        data["cas_presne_od"] = min(json.load(open(r"S:\EDIT\_cache\cas_log.json", encoding="utf-8")))
+    except Exception:  # noqa: BLE001
+        pass
     if zapsat:
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
