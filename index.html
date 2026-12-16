@@ -225,6 +225,8 @@ nav button.costly{background:transparent;color:var(--muted);border-color:transpa
 .stzisk{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
 .stzisk .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .ztab .zpos b{color:#2fbf55}.ztab .zneg b,.stzisk .zerr{color:var(--hot)}.ztab .zsum td{border-top:2px solid var(--line)}
+.ztab .ztop td{border-top:0;border-bottom:2px solid var(--line);background:rgba(127,127,127,.08)}
+.stzisk .zobd{margin:4px 0}.stzisk .zobd button.on{border-color:var(--accent);color:var(--accent);font-weight:700}.stzisk #zHledej{flex:1 1 160px;min-width:140px;max-width:280px}
 .stlist i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 .stchart{display:flex;gap:3px;align-items:flex-end;height:150px;margin-top:8px;padding-bottom:2px}
 .stcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%;font-size:10px;color:var(--muted)}
@@ -1208,7 +1210,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-16.208';
+const APP_VERSION = '2026-12-16.210';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -1602,6 +1604,26 @@ async function ziskNacti(gesto) {
   finally { ZISK.busy = false; if (S.period === 'vyr') renderVyroba(); }
 }
 document.addEventListener('click', e => { if (e.target.closest?.('[data-zisk]')) ziskNacti(true); });
+// 💵 (16/12) příjmy stahuje PC SAMO každý den (tools/zisk_prijmy.py) do SOUKROMÉ složky na Disku majitele („Brawl Trendy –
+// soukromé“, není sdílená s grafikem) → web je jen přečte (bez okna Googlu, na PC i mobilu). Uloží se jen v tomhle prohlížeči
+// (bt_zisk_pc není v KV_RX → nesynchronizuje se na sdílený Disk).
+const ZP = (() => { try { return JSON.parse(localStorage.getItem('bt_zisk_pc') || 'null') || {}; } catch { return {}; } })();
+ZP.busy = false; ZP.chk = 0;
+async function ziskPc(force) {
+  if (!isOwner() || ZP.busy || REMOTE !== DRIVE_BACKEND || !DRIVE.token || Date.now() > DRIVE.exp - 60e3) return;
+  if (!force && Date.now() - ZP.chk < 10 * 60e3) return;
+  ZP.busy = true; ZP.chk = Date.now();
+  try {
+    const f = (await dList("name='zisk_prijmy.json' and trashed=false and 'me' in owners"))
+      .sort((a, b) => String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0];
+    if (f && (f.modifiedTime !== ZP.mt || !ZP.data)) {
+      const d = await (await dGet(f.id)).json();
+      if (d?.obdobi) { ZP.data = d; ZP.mt = f.modifiedTime; try { localStorage.setItem('bt_zisk_pc', JSON.stringify({data:d, mt:f.modifiedTime})); } catch {}
+        if (S.period === 'vyr' && !S.view) renderVyroba(); }
+    }
+  } catch (e) { if (e.message !== 'auth') console.warn('zisk z PC', e); }
+  finally { ZP.busy = false; }
+}
 document.addEventListener('click', async e => {
   if (!e.target.closest?.('#ytConnect')) return;
   try { await ytConnect(true); YTR.at = 0; await ytHledej(true); status('📺 YouTube propojený (jen čtení) – nejnovější video se teď najde samo, i neveřejné.'); }
@@ -7418,7 +7440,7 @@ async function vyrPull() {
     try { localStorage.setItem('bt_vyrcache', JSON.stringify(Object.fromEntries(Object.entries(VYR.d).filter(([k]) => !k.endsWith('_tl'))))); } catch {}
     // překreslit jen při změně (timeline má tisíce klipů), jinak jednou za minutu kvůli „aktualizováno před…“
     if (changed || Date.now() - (VYR.drawn || 0) > 60e3) { if (S.period === 'vyr' && !S.view) renderVyroba(); renderHeader(); }
-    if (S.period === 'vyr') { ytHledej(false); ziskNacti(false); } // co 3 min / 6 h (bez okna – jen když přihlášení k YouTube ještě platí)
+    if (S.period === 'vyr') { ytHledej(false); ziskPc(false); if (!ZP.data) ziskNacti(false); } // co 3 min / 10 min / 6 h (bez okna – jen když přihlášení ještě platí)
   } catch (e) { VYR.err = e.message; }
   finally { VYR.busy = false; }
 }
@@ -7651,9 +7673,12 @@ function casDen(d) { // → [[projekt, min], …] seřazené; drobné na konci j
   out.male = male; return out;
 }
 const casCol = p => p === DROBNE ? DROBNE_COL : projCol(p);
+// 💳 (16/12) Claude API ve SKUTEČNÝCH korunách: dolary z logů (sedí s konzolí Anthropicu na cent) × kurz karty × 21 % DPH,
+// které Anthropic přidává ke každému dobití (faktury: kredit $20 → $24.20, dobití ~$12.2 ≈ 300 Kč). Holý kurz ČNB dával ~22 % méně.
+const kcUsd = S0 => S0?.kc_za_usd_api || (S0?.kurz || 23) * 1.065 * 1.21;
 function vyrStats() {
   const S0 = VYR.d.statistiky; if (!S0) return '';
-  const kurz = S0.kurz || 23, kc = usd => Math.round(usd * kurz).toLocaleString('cs') + ' Kč';
+  const kurz = kcUsd(S0), kc = usd => Math.round(usd * kurz).toLocaleString('cs') + ' Kč';
   const dayList = n => Array.from({length:n}, (_, i) => { const d = new Date(); d.setDate(d.getDate() - n + 1 + i); return isoDay(d); });
   const dLabel = d => { const x = new Date(d + 'T12:00'); return `${DOW[x.getDay()]} ${x.getDate()}.${x.getMonth() + 1}.`; };
   const today = isoDay(new Date()), cas = S0.cas || {}, pd = S0.penize_den || {};
@@ -7673,6 +7698,16 @@ function vyrStats() {
     ps(d) ? Math.round(ps(d) * kurz) : '')).join('');
   const C = S0.penize_celkem || {}, month = today.slice(0, 7), mSum = k => Object.entries(pd).filter(([d]) => d.startsWith(month)).reduce((a, [, v]) => a + (v[k] || 0), 0);
   const projP = Object.entries(S0.penize_projekt || {}).map(([p, v]) => [p, (v.edit || 0) + (v.dabing || 0), v]).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  // 🤖 (16/12) AUTO EDIT přes předplatné = 0 Kč, ale bere limit Claude balíčku – o kolik % (tools/vyroba_statistiky.py → predplatne)
+  const PR = S0.predplatne || {}, prD = PR.den || {}, prTed = PR.ted || {};
+  const prPct = x => (Math.round((x || 0) * 10) / 10).toLocaleString('cs') + ' %';
+  const pr7 = d30.slice(-7).reduce((a, d) => a + (prD[d]?.tyden || 0), 0), prM = Object.entries(prD).filter(([d]) => d.startsWith(month)).reduce((a, [, v]) => a + (v.tyden || 0), 0);
+  const prProj = Object.entries(PR.projekt || {}).filter(([, v]) => v.dotazu).sort((a, b) => (b[1].tyden || 0) - (a[1].tyden || 0)).slice(0, 12);
+  const balicek = Object.keys(prD).length || prTed.tyden != null ? `<div class="stbal"><h4>🤖 Claude balíček</h4>
+        <div class="stnums"><span>Dnes <b>−${prPct(prD[today]?.tyden)}</b></span><span>7 dní <b>−${prPct(pr7)}</b></span><span>Tento měsíc <b>−${prPct(prM)}</b></span></div>
+        ${prTed.tyden != null ? `<div class="ch">Teď využito: týden ${Math.round(prTed.tyden * 100)} % · 5 h ${Math.round((prTed.h5 || 0) * 100)} %${prTed.ts ? ` (${ago((Date.now() / 1000 - prTed.ts) / 3600)})` : ''}</div>` : ''}
+        ${prProj.length ? `<details><summary class="ch">Podle projektů</summary><div class="stlist">${prProj.map(([p, v]) => `<span title="${v.dotazu} dotazů · přes API by to stálo ${kc(v.usd_api || 0)} · 5 h −${prPct(v.h5)}">${esc(p)} <b>−${prPct(v.tyden)}</b></span>`).join('')}</div></details>` : ''}
+        <details><summary class="ch">?</summary><div class="ch">AUTO EDIT tvých vlastních videí jde přes předplatné Claude – stojí 0 Kč, ale bere limit balíčku. Procenta = o kolik se zvedlo týdenní počítadlo balíčku během běhů AUTO EDITU (stejné číslo jako karta využití v aplikaci Claude). Počítadlo je za celý účet: když zároveň píšeš s Claude nebo běží jiná práce, započítá se taky – je to horní odhad.</div></details></div>` : '';
   return `<div class="summary vyrstats"><h3>📊 Statistiky výroby</h3>
     <div class="stgrid">
       <div><h4>⏱️ Čas na projektech</h4>
@@ -7687,15 +7722,78 @@ function vyrStats() {
         <div class="stnums"><span>Dnes <b>${kc(ps(today))}</b></span><span>Tento měsíc <b>${kc(mSum('edit') + mSum('dabing'))}</b></span><span>Celkem <b>${kc((C.edit || 0) + (C.dabing || 0))}</b></span></div>
         <div class="stlist"><span><i style="background:${PEN_EDIT}"></i>AUTO EDIT <b>${kc(C.edit || 0)}</b></span><span><i style="background:${PEN_DAB}"></i>DABING <b>${kc(C.dabing || 0)}</b></span></div>
         <div class="stchart${anim}">${pBars}</div>
-        <details><summary class="ch">Podle projektů</summary><div class="stlist">${projP.map(([p, s, v]) => `<span title="AUTO EDIT ${kc(v.edit || 0)} · DABING ${kc(v.dabing || 0)}">${esc(p)} <b>${kc(s)}</b></span>`).join('')}</div></details></div>
+        <details><summary class="ch">Podle projektů</summary><div class="stlist">${projP.map(([p, s, v]) => `<span title="AUTO EDIT ${kc(v.edit || 0)} · DABING ${kc(v.dabing || 0)}">${esc(p)} <b>${kc(s)}</b></span>`).join('')}</div></details>
+        ${balicek}</div>
     </div>${vyrZisk(S0)}</div>`;
 }
 // 💵 (16/12) zisk z videí: projekt ve Výrobě ↔ video na YouTube podle názvu nahraného souboru („ap dodo.mp4“ = projekt „ap dodo“)
 const GRAFIK_PODIL = 0.2; // grafik si bere 20 % z CELÉHO příjmu videa
 const nrmJ = s => String(s || '').normalize('NFC').toLowerCase().replace(/\.(mp4|mov|mkv|m4v|webm|avi)$/i, '').replace(/[_\s]+/g, ' ').trim();
+// 💵 (16/12) ZISK ZA OBDOBÍ z příjmů, které stahuje PC samo každý den (tools/zisk_prijmy.py → soukromá složka na Disku).
+// Uživatel: „celkem ať se ukazuje nahoře a vždy se v základu počítá za 30 dní, pak to půjde měnit. vyhledávání videí“
+// + volba „Peníze za 30 dní“: Celkem = příjem KANÁLU za posledních N dní (do dne, který YouTube už má – zpoždění ~2 dny)
+// − grafik 20 % − dabing a AUTO EDIT ZAPLACENÉ v posledních N dnech. Řádek videa = jeho příjem za období − náklady jeho
+// projektu zaplacené v období („Celá doba“ = jestli se video celkově vyplatilo). Výchozí je vždy 30 dní.
+const ZOBDOBI = [['7', '7 dní'], ['30', '30 dní'], ['90', '90 dní'], ['365', 'Rok'], ['vse', 'Celá doba']];
+var ZOBD = '30', ZQ = '';
+const zNorm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function zFiltr() { // hledání bez překreslení (nepřeruší psaní)
+  const q = zNorm(ZQ).trim(), rows = document.querySelectorAll('#main .ztab tr[data-q]'); let n = 0;
+  rows.forEach(r => { const ok = !q || r.dataset.q.includes(q); r.hidden = !ok; n += ok; });
+  const c = document.querySelector('#main .zpocet'); if (c) c.textContent = q ? `${n} z ${rows.length}` : '';
+}
+document.addEventListener('input', e => { if (e.target.id === 'zHledej') { ZQ = e.target.value; zFiltr(); } });
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-zobd]'); if (b) { ZOBD = b.dataset.zobd; renderVyroba(); return; }
+  if (e.target.closest?.('[data-zpc]')) { ZP.chk = 0; ziskPc(true); }
+});
+function vyrZiskPc(S0) {
+  const D = ZP.data, O = D.obdobi?.[ZOBD] || D.obdobi?.['30'] || {}, kurz = kcUsd(S0);
+  const f = v => Math.round(v).toLocaleString('cs') + ' Kč', mf = v => (v < -0.5 ? '−' : '') + f(Math.abs(v));
+  const dd = s => { const x = new Date(String(s).slice(0, 10) + 'T12:00'); return `${x.getDate()}. ${x.getMonth() + 1}.${x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : ''}`; };
+  // náklady zaplacené v okně [dnes − N + 1, dnes] (Celá doba = všechny)
+  const n = ZOBD === 'vse' ? 0 : +ZOBD, odN = n ? isoDay(new Date(Date.now() - (n - 1) * 864e5)) : '';
+  const vOkne = d => !n || (!!d && d >= odN);
+  const dcen = S0.dabing_ceny || {}, dcKeys = new Set(Object.keys(dcen).map(nrmJ));
+  const proj = new Map(), get = p => { const k = nrmJ(p); return proj.get(k) || proj.set(k, {name:p, edit:0, dab:0}).get(k); };
+  for (const [d, ps] of Object.entries(S0.penize_den_projekt || {})) if (vOkne(d)) for (const [p, v] of Object.entries(ps)) {
+    const o = get(p); o.edit += (v.edit || 0) * kurz; if (!dcKeys.has(nrmJ(p))) o.dab += (v.dabing || 0) * kurz; } // dabing bez historie cen: jen Claude z logu
+  for (const [p, v] of Object.entries(dcen)) if (vOkne(v.den)) get(p).dab += (v.usd || 0) * kurz + (v.kc || 0); // Claude + Soniox
+  for (const [k, o] of proj) if (o.edit + o.dab < 0.5) proj.delete(k);
+  const find = file => { const k = nrmJ(file); if (!k) return null; if (proj.has(k)) return proj.get(k);
+    let best = null; for (const [pk, o] of proj) if (pk.length >= 4 && k.includes(pk) && (!best || pk.length > best[0].length)) best = [pk, o]; return best?.[1] || null; };
+  const vids = D.videa || {}, rows = [];
+  for (const [id, kc] of Object.entries(O.videa || {}).sort((a, b) => b[1] - a[1])) {
+    const m = vids[id] || {t:id, file:''}, p = find(m.file), pp = p && !p.used ? p : null; if (pp) pp.used = true;
+    rows.push({id, m, kc, p:pp}); }
+  for (const p of proj.values()) if (!p.used) { // náklady bez příjmu v období (nové / ještě nevydané video)
+    const hit = Object.entries(vids).find(([, m]) => { const k = nrmJ(m.file); return k && (k === nrmJ(p.name) || (nrmJ(p.name).length >= 4 && k.includes(nrmJ(p.name)))); });
+    p.used = true; rows.push({id:hit?.[0] || '', m:hit?.[1] || {t:p.name, file:''}, kc:0, p, bezVidea:!hit}); }
+  const naklady = [...proj.values()].reduce((a, p) => ({dab:a.dab + p.dab, edit:a.edit + p.edit}), {dab:0, edit:0});
+  const prijem = O.celkem || 0, gr = prijem * GRAFIK_PODIL, zbyde = prijem - gr - naklady.dab - naklady.edit;
+  const zq = zNorm(ZQ).trim(); let shod = 0;
+  const tr = rows.map(({id, m, kc, p, bezVidea}) => {
+    const g = kc * GRAFIK_PODIL, z = kc - g - (p?.dab || 0) - (p?.edit || 0);
+    const q = zNorm(`${m.t} ${m.file} ${p?.name || ''}`), skryt = zq && !q.includes(zq); shod += !skryt;
+    const thumb = id ? `<a href="${ytUrl(id)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${esc(id)}/mqdefault.jpg" alt="" loading="lazy"></a>` : '';
+    const sub = bezVidea ? 'projekt ve Výrobě – na YouTube zatím není' : `${m.pub ? dd(m.pub) + ' · ' : ''}${p ? `soubor „${esc(m.file)}“ → projekt ${esc(p.name)}` : 'bez dabingu a AUTO EDITU v tomhle období'}`;
+    return `<tr data-q="${esc(q)}"${skryt ? ' hidden' : ''}><td><div class="cdvid">${thumb}<span><span class="cdt" title="${esc(m.t)}">${esc(m.t)}</span><span class="ch">${sub}</span></span></div></td>
+      <td>${kc ? f(kc) : '<span class="ch">–</span>'}</td><td>${kc ? '−' + f(g) : '–'}</td><td>${p?.dab ? '−' + f(p.dab) : '–'}</td><td>${p?.edit ? '−' + f(p.edit) : '–'}</td>
+      <td class="${z < -0.5 ? 'zneg' : 'zpos'}"><b>${mf(z)}</b>${z < -0.5 ? '<div class="ch">prodělal jsi</div>' : ''}</td></tr>`; }).join('');
+  const obd = ZOBDOBI.find(([k]) => k === ZOBD)?.[1] || '30 dní';
+  const kdy = `aktualizováno ${ago((Date.now() - (D.at || 0)) / 3600e3)}`;
+  return `<div class="stzisk"><h4>💵 Zisk z videí <span class="ch">– vidíš jen ty (příjmy stahuje tvoje PC samo každý den do soukromé složky na Disku)</span></h4>
+    <div class="row zobd">${ZOBDOBI.map(([k, l]) => `<button type="button" data-zobd="${k}" class="${k === ZOBD ? 'on' : ''}">${l}</button>`).join('')}
+      <input type="search" id="zHledej" placeholder="🔍 Hledat video…" value="${esc(ZQ)}" autocomplete="off"><span class="ch zpocet">${zq ? `${shod} z ${rows.length}` : ''}</span></div>
+    <div class="cdtabw"><table class="cdtab ztab"><tr><th class="cdvh">Video</th><th>Příjem</th><th>Grafik ${Math.round(GRAFIK_PODIL * 100)} %</th><th>Dabing</th><th>AUTO EDIT</th><th>Tobě zbyde</th></tr>
+      <tr class="zsum ztop"><td><b>Celkem ${ZOBD === 'vse' ? 'za celou dobu' : 'za ' + obd}</b><div class="ch">příjem celého kanálu ${dd(O.od)} – ${dd(O.do)}${n ? ` · náklady ${dd(odN)} – dnes` : ''}</div></td>
+        <td><b>${f(prijem)}</b></td><td>−${f(gr)}</td><td>−${f(naklady.dab)}</td><td>−${f(naklady.edit)}</td><td class="${zbyde < -0.5 ? 'zneg' : 'zpos'}"><b>${mf(zbyde)}</b></td></tr>${tr}</table></div>
+    <div class="ch">${kdy} · <a href="#" data-zpc onclick="return false">načíst znovu</a> · YouTube má příjmy do ${dd(D.den)} (zpoždění ~2 dny) · příjem = odhad YouTube jako ve Studiu · grafik ${Math.round(GRAFIK_PODIL * 100)} % z celého příjmu · Claude v korunách i s 21 % DPH a kurzem karty</div></div>`;
+}
 function vyrZisk(S0) {
   if (!isOwner()) return '';
-  const kurz = S0.kurz || 23, f = v => Math.round(v).toLocaleString('cs') + ' Kč', head = '<h4>💵 Zisk z videí <span class="ch">– vidíš jen ty, v tomhle prohlížeči</span></h4>';
+  if (ZP.data?.obdobi) return vyrZiskPc(S0);
+  const kurz = kcUsd(S0), f = v => Math.round(v).toLocaleString('cs') + ' Kč', head = '<h4>💵 Zisk z videí <span class="ch">– vidíš jen ty, v tomhle prohlížeči</span></h4>';
   const err = ZISK.err ? `<div class="ch zerr">⚠ ${esc(ZISK.err)}</div>` : '';
   if (!ZISK.rows) return `<div class="stzisk">${head}<div class="row"><button data-zisk${ZISK.busy ? ' disabled' : ''}>${ZISK.busy ? '⏳ Načítám příjmy…' : '💵 Propojit příjmy z YouTube'}</button>
     <span class="ch">Google se zeptá na čtení <b>odhadu příjmů</b> (YouTube Analytics) – vyber kanál ULTRA SAMI. Nic jiného z Analytics se nestahuje.</span></div>${err}</div>`;
@@ -7719,8 +7817,8 @@ function vyrZisk(S0) {
   const kdy = ZISK.at ? `aktualizováno ${ago((Date.now() - ZISK.at) / 3600e3)}` : '';
   return `<div class="stzisk">${head}
     <div class="row"><button data-zisk${ZISK.busy ? ' disabled' : ''}>${ZISK.busy ? '⏳ Načítám…' : '🔄 Obnovit příjmy'}</button><span class="ch">${kdy} · příjem = odhad YouTube (jako ve Studiu), za celou dobu videa, se zpožděním 2–3 dny · grafik ${Math.round(GRAFIK_PODIL * 100)} % z celého příjmu</span></div>${err}
-    ${rows.length ? `<div class="cdtabw"><table class="cdtab ztab"><tr><th class="cdvh">Video</th><th>Příjem</th><th>Grafik ${Math.round(GRAFIK_PODIL * 100)} %</th><th>Dabing</th><th>AUTO EDIT</th><th>Tobě zbyde</th></tr>${tr}
-      <tr class="zsum"><td><b>Celkem ${sum.n} ${sum.n === 1 ? 'video' : sum.n >= 2 && sum.n <= 4 ? 'videa' : 'videí'} s příjmem</b></td><td>${f(sum.kc)}</td><td>−${f(sum.gr)}</td><td>−${f(sum.dab)}</td><td>−${f(sum.edit)}</td><td class="${sum.z < 0 ? 'zneg' : 'zpos'}"><b>${(sum.z < 0 ? '−' : '') + f(Math.abs(sum.z))}</b></td></tr></table></div>`
+    ${rows.length ? `<div class="cdtabw"><table class="cdtab ztab"><tr><th class="cdvh">Video</th><th>Příjem</th><th>Grafik ${Math.round(GRAFIK_PODIL * 100)} %</th><th>Dabing</th><th>AUTO EDIT</th><th>Tobě zbyde</th></tr>
+      <tr class="zsum ztop"><td><b>Celkem ${sum.n} ${sum.n === 1 ? 'video' : sum.n >= 2 && sum.n <= 4 ? 'videa' : 'videí'} s příjmem</b></td><td>${f(sum.kc)}</td><td>−${f(sum.gr)}</td><td>−${f(sum.dab)}</td><td>−${f(sum.edit)}</td><td class="${sum.z < 0 ? 'zneg' : 'zpos'}"><b>${(sum.z < 0 ? '−' : '') + f(Math.abs(sum.z))}</b></td></tr>${tr}</table></div>`
       : '<div class="ch">Žádné video z posledních 100 se podle názvu souboru nespárovalo s projektem ve Výrobě (AUTO EDIT / dabing).</div>'}
     ${bez > 0 && rows.length ? `<div class="ch">${bez} dalších videí nemá ve Výrobě projekt se stejným názvem souboru (bez AUTO EDITU a dabingu) – nejsou v tabulce.</div>` : ''}</div>`;
 }
@@ -7728,7 +7826,7 @@ function vyrZisk(S0) {
 function stTipHtml(t, d) {
   const S0 = VYR.d.statistiky; if (!S0) return '';
   const x = new Date(d + 'T12:00'), head = `${DOW[x.getDay()]} ${x.getDate()}. ${x.getMonth() + 1}.${d === isoDay(new Date()) ? ' · dnes' : ''}`;
-  const kurz = S0.kurz || 23, kc = usd => Math.round(usd * kurz).toLocaleString('cs') + ' Kč';
+  const kurz = kcUsd(S0), kc = usd => Math.round(usd * kurz).toLocaleString('cs') + ' Kč';
   const row = (name, color, val, pct, sub) => `<div class="ttr" data-n="${esc(name)}"><i style="background:${color}"></i><span>${esc(name)}</span><b>${val}</b>
     <u><s style="width:${Math.max(2, pct)}%;background:${color}"></s></u>${sub ? `<em>${sub}</em>` : ''}</div>`;
   if (t === 't') {
@@ -7741,9 +7839,11 @@ function stTipHtml(t, d) {
   const v = S0.penize_den?.[d] || {}, tot = (v.edit || 0) + (v.dabing || 0);
   const pp = Object.entries(S0.penize_den_projekt?.[d] || {}).map(([p, w]) => [p, (w.edit || 0) + (w.dabing || 0), w]).sort((a, b) => b[1] - a[1]);
   const split = [['AUTO EDIT', PEN_EDIT, v.edit || 0], ['DABING', PEN_DAB, v.dabing || 0]].filter(r => r[2]);
+  const pb = S0.predplatne?.den?.[d], pbPct = x => (Math.round((x || 0) * 10) / 10).toLocaleString('cs') + ' %'; // 🤖 (16/12) limit Claude balíčku
+  const bal = pb?.dotazu ? `<div class="ttsep">🤖 Claude balíček</div><div class="ch">−${pbPct(pb.tyden)} týdne · −${pbPct(pb.h5)} z 5 h · ${pb.dotazu}× dotaz (přes API by to stálo ${kc(pb.usd_api || 0)})</div>` : '';
   return `<div class="tth"><span>${head}</span><b>${tot ? kc(tot) : '—'}</b></div>${tot ? split.map(([n, c, u]) => row(n, c, kc(u), u / tot * 100, '')).join('')
     + (pp.length ? `<div class="ttsep">podle projektů</div>${pp.map(([p, u, w]) => row(p, w.dabing && !w.edit ? PEN_DAB : PEN_EDIT, kc(u), u / tot * 100,
-      w.edit && w.dabing ? `edit ${kc(w.edit)} · dabing ${kc(w.dabing)}` : '')).join('')}` : '') : '<div class="ch">Ten den se za AI nic neutratilo.</div>'}`;
+      w.edit && w.dabing ? `edit ${kc(w.edit)} · dabing ${kc(w.dabing)}` : '')).join('')}` : '') : '<div class="ch">Ten den se za AI nic neutratilo.</div>'}${bal}`;
 }
 const stTip = { el: null, html: '' };
 function stShow(col, seg, x, y, below) {
