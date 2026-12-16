@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brawl Trendy – ochrana soukromí</title>
+<style>
+  :root { --bg:#fff; --fg:#1d1f24; --mut:#5b6070; --acc:#d9480f }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14161b; --fg:#e8e9ee; --mut:#a0a5b4; --acc:#ff8a4c; color-scheme:dark } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif }
+  main { max-width:44rem; margin:0 auto; padding:32px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)) }
+  h1 { font-size:1.6rem; line-height:1.25; margin:0 0 4px }
+  h2 { font-size:1.1rem; margin:28px 0 6px }
+  p, li { color:var(--fg) } .mut { color:var(--mut); font-size:.9rem }
+  a { color:var(--acc) }
+</style>
+</head>
+<body>
+<main>
+  <h1>Brawl Trendy – zásady ochrany soukromí</h1>
+  <p class="mut">Platí od 16. 12. 2026 · aplikace <a href="https://samuel440.github.io/brawl-trendy/">samuel440.github.io/brawl-trendy</a></p>
+
+  <h2>Co aplikace dělá</h2>
+  <p>Brawl Trendy je soukromý nástroj pro tvůrce videí. Ukazuje, která videa o hře Brawl Stars v různých zemích rostou, a umožňuje si nápady a plány videí ukládat a sdílet v malém týmu.</p>
+
+  <h2>Přihlášení Googlem a k čemu se používá</h2>
+  <ul>
+    <li><b>Google Disk</b> – aplikace ukládá svá data (uložená videa, kalendář, poznámky, body grafů) do jedné složky „Brawl Trendy – data“ na Disku přihlášeného uživatele nebo do složky, kterou mu někdo nasdílel. Jiné soubory na Disku nečte ani nemění.</li>
+    <li><b>YouTube</b> – aplikace čte jen veřejné údaje o videích a kanálech (názvy, počty zhlédnutí, odběratelů). Nic na YouTube nezveřejňuje ani nemění.</li>
+  </ul>
+
+  <h2>Kde jsou data</h2>
+  <p>Data zůstávají v prohlížeči uživatele a na jeho Google Disku. Aplikace nemá vlastní server ani databázi, data nikomu neprodává ani nepředává a nepoužívá je k reklamě. Přihlášení vyřizuje přímo Google; aplikace hesla nikdy nevidí.</p>
+
+  <h2>Automatický sběr</h2>
+  <p>Pomocný skript (Google Apps Script) v účtu majitele aplikace pravidelně zjišťuje veřejné počty zhlédnutí videí a zapisuje je do stejné složky na Disku, aby šlo kreslit grafy.</p>
+
+  <h2>Zrušení přístupu</h2>
+  <p>Přístup aplikace ke svému účtu můžeš kdykoli zrušit na <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Data aplikace smažeš smazáním složky „Brawl Trendy – data“ na svém Disku a vymazáním dat stránky v prohlížeči.</p>
+
+  <h2>Kontakt</h2>
+  <p>Dotazy k aplikaci přes repozitář <a href="https://github.com/Samuel440/brawl-trendy">github.com/Samuel440/brawl-trendy</a>.</p>
+</main>
+</body>
+</html>
