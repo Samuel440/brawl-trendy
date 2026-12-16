@@ -83,11 +83,25 @@ nav button.costly{background:transparent;color:var(--muted);border-color:transpa
 .tag.tplstar{background:var(--accent);color:#111;font-weight:900;border-color:var(--accent)}
 .pingask{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;padding:8px 10px;border:1px solid var(--accent);border-radius:10px;background:var(--panel2)}
 .calping{margin:4px 0}
-/* 🎨 Miniatury z PC (u videa v Kalendáři, jen majitel) */
-.minbox{margin:14px 0 6px;padding:10px 12px;border:1px solid var(--accent);border-radius:12px;background:var(--panel2)}
-.minbox h4{margin:0 0 6px}
-.minbox .row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0}
-.minstav{font-size:13px}
+/* 🎨 Miniatury z PC (tlačítko u videa v Kalendáři → vlastní okno, jen majitel) */
+.minrow{margin:8px 0}
+.minwin{width:min(1180px,100%);max-height:92vh}
+.minwin h2{margin:0 40px 2px 0}
+.minwin [data-minbox] .row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:8px 0 4px}
+.minstav{font-size:13.5px;margin:4px 0}
+.minrun{padding:8px 10px;border-radius:10px;background:var(--panel2)}
+.minbar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.minbar i{display:block;height:100%;background:var(--accent);transition:width 1s linear}
+.minwarn{margin:6px 0;padding:8px 10px;border:1px solid var(--accent);border-radius:10px;background:var(--panel2);font-size:13.5px}
+.minhelp{margin:6px 0 2px}
+.minimgb{position:relative}
+.minsance{position:absolute;left:6px;top:6px;z-index:1;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12.5px;font-weight:700}
+.minsance.top{background:#e8a800;color:#000}
+.minfig figcaption{display:block}
+.minfc{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center}
+.minproc{margin-top:3px;font-size:11.5px}
+.minnaz{margin-top:4px;font-size:12px;display:grid;gap:2px}
+.minnaz .calcopy{padding:0 4px;font-size:11px}
 .minsada{margin:8px 0}
 .minsada > summary{cursor:pointer;font-size:14px}
 .mingrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:6px}
@@ -1229,7 +1243,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-16.219';
+const APP_VERSION = '2026-12-16.220';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -3688,10 +3702,7 @@ function renderCal() {
   const start = new Date(first); start.setDate(first.getDate() + (S.calOff || 0) * 7);
   const days = Array.from({length:lead + 21}, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
   const last = days[days.length - 1];
-  const badge = e => [e.script ? '📝' : '', e.thumb ? '🖼️' : '', e.photos?.length ? `📷${e.photos.length}` : '', ytIds(e.inspo).length ? `💡${ytIds(e.inspo).length}` : '', calNotes(e.id).length ? `🎨${calNotes(e.id).length}` : '',
-    own && MIN?.st?.videa?.[e.date]?.sady?.length ? '🖌️' : ''].filter(Boolean).join(' ');
-  // 🎨 (16/12) stav miniatur z PC (soukromá složka) – nejvýš co minutu; při změně jen překreslit kalendář
-  if (own && MIN) minPull(false).then(ch => { if (ch && S.period === 'cal' && !S.view && !document.querySelector('.histov')) calmRerender(); });
+  const badge = e => [e.script ? '📝' : '', e.thumb ? '🖼️' : '', e.photos?.length ? `📷${e.photos.length}` : '', ytIds(e.inspo).length ? `💡${ytIds(e.inspo).length}` : '', calNotes(e.id).length ? `🎨${calNotes(e.id).length}` : ''].filter(Boolean).join(' ');
   // tabulka jako v Google Tabulkách: DEN | NÁZEV (největší) | INSPIRACE | POPIS K MINIATUŘE – každé video jeden řádek; scénář až po rozkliknutí
   const day = d => { const iso = isoDay(d), list = all.filter(e => e.date === iso).sort((a, b) => calCreated(a) - calCreated(b));
     const cls = `${iso === today ? 'today' : ''} ${iso < today ? 'past' : ''} ${d.getDay() % 6 === 0 ? 'weekend' : ''} ${d.getDay() === 1 && iso !== isoDay(days[0]) ? 'weekstart' : ''}`;
@@ -4038,7 +4049,7 @@ function calEditor(id, date, focusScript, edit = true) {
       <details><summary class="ch">✏️ Odkazy ručně</summary><textarea class="calin" data-f="inspo" rows="2" placeholder="Odkazy na videa z YouTube (každý na řádek)">${esc(e.inspo)}</textarea></details>` : ''}
     ${showThumb ? `<h4>🖼️ Co chci na miniatuře <span class="ch">(pro grafika)</span></h4>
     ${own ? `<textarea class="calin" data-f="thumb" rows="3" placeholder="Např. já s překvapeným obličejem vlevo, Spike vpravo, velký nápis 1000 BOXŮ, červené šipky…">${esc(e.thumb)}</textarea><div class="calping">${pingInfo()}</div>` : `<div class="caltxt">${esc(e.thumb)}</div>`}` : ''}
-    ${admin && all[e.id] ? '<div class="minbox" data-minbox></div>' : ''}
+    ${admin && all[e.id] ? `<div class="row minrow"><button type="button" class="minbtn" data-minwin title="Návrhy miniatur od AI z tvého PC – otevře se ve vlastním okně (vidíš jen ty)">🎨 Miniatury z AI</button><span class="ch" data-minbadge>${minBadge(e.date)}</span></div>` : ''}
     ${showScript ? `<h4>📝 Scénář <button data-calfull title="Samostatné okno – posuneš si ho kamkoli, i na druhý monitor">🪟 Otevřít v okně</button>${own ? ' <button data-caltext>📥 Vložit z uložených</button>' : ''}</h4>
     ${own ? `<label class="chkopt"><input type="checkbox" data-f="checks" ${e.checks ? 'checked' : ''}> ☑️ Fajfkování řádků v okně scénáře <span class="ch">(každý řádek si při natáčení odškrtneš)</span>${(e.done || []).length ? ` <button type="button" data-calundone>↺ Zrušit fajfky (${e.done.length})</button>` : ''}</label>` : ''}
     ${own ? `<textarea class="calin script" data-f="script" rows="10" placeholder="Úvod – hook v prvních 5 vteřinách…">${esc(e.script)}</textarea>` : `<div class="caltxt script">${esc(e.script)}</div>`}` : ''}
@@ -4205,13 +4216,16 @@ function calEditor(id, date, focusScript, edit = true) {
   });
   document.body.append(ov);
   fillPhotos(ov); // 📷 náhledy fotek z Disku
-  if (admin && all[e.id]) minMount(ov, e); // 🎨 miniatury z PC (jen majitel – v náhledu i v úpravách)
+  if (admin && all[e.id]) { // 🎨 jen tlačítko – miniatury se otevřou ve vlastním okně (vzhled kalendáře zůstává stejný)
+    ov.querySelector('[data-minwin]')?.addEventListener('click', ev => { ev.stopPropagation(); minWin(e); });
+    minPull(false).then(() => { const b = ov.querySelector('[data-minbadge]'); if (b) b.innerHTML = minBadge(e.date); });
+  }
   // poslané z Přenosu / Nápadů → otevřít rovnou u scénáře, kurzor za vloženým textem
   const sc = ov.querySelector('[data-f="script"]');
   if (focusScript && sc) { sc.scrollIntoView({block:'center'}); sc.focus({preventScroll:true}); sc.setSelectionRange(sc.value.length, sc.value.length); sc.scrollTop = sc.scrollHeight; }
   else if (own && !e.title) ov.querySelector('[data-f="title"]')?.focus();
 }
-// ---------- 🎨 (16/12) MINIATURY Z PC – tlačítko u videa v Kalendáři (jen majitel) ----------
+// ---------- 🎨 (16/12) MINIATURY Z PC – tlačítko „🎨 Miniatury z AI“ u videa v Kalendáři → vlastní okno (jen majitel) ----------
 // Klik → požadavek do SOUKROMÉ složky na Disku („Brawl Trendy – soukromé“, grafik ji nevidí). PC (S:\NÁPADY\MINIATURY\
 // MINIATURY WEB.bat → nastroj\web_miniatury.py) pustí Clauda z Claude appky (předplatné, žádné placené API) podle skillu
 // /miniatury – vezme z Kalendáře název, další názvy, scénář, inspiraci a poznámku k miniatuře. Návrhy (JPG) a stav vrátí
@@ -4300,28 +4314,61 @@ function minStats() {
   return Object.entries(by).map(([k, s]) => ({k, avg:s.sum / s.n, n:s.n, wins:s.wins, ctr:s.ctr.length ? s.ctr.reduce((a, b) => a + b) / s.ctr.length : null}))
     .sort((a, b) => b.avg - a.avg);
 }
+// tlačítko v Kalendáři: jen krátký stav vedle něj (vzhled kalendáře zůstává)
+function minBadge(d) {
+  const v = MIN.st?.videa?.[d]; if (!v) return '';
+  const k = (v.sady || []).reduce((a, s) => a + s.navrhy.length, 0);
+  return v.stav === 'bezi' && minAlive() ? '⏳ vyrábí se…' : k ? `${k} návrhů` + (v.stav === 'chyba' ? ' · ⚠️ poslední výroba selhala' : '') : '';
+}
+const minCd = k => { const s = Math.round((k - Date.now()) / 1e3); return s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : 'chvilku (trvá déle než obvykle)'; };
+const minDone = (a, k) => Math.max(2, Math.min(99, (Date.now() - a) / Math.max(1, k - a) * 100)).toFixed(1);
+// 🎨 miniatury ve VLASTNÍM okně nad kalendářem (zavře ✖, klik vedle nebo Esc)
+function minWin(e) {
+  const ov = document.createElement('div'); ov.className = 'histov minov';
+  ov.innerHTML = `<div class="histbox minwin"><button class="histx" title="Zavřít">✖</button><h2>🎨 Miniatury z AI</h2>
+    <div class="ch">${esc(e.title || '')} · vidíš jen ty · vyrábí je tvoje PC přes Clauda (předplatné, nic se neplatí)</div><div data-minbox></div></div>`;
+  const close = () => { document.removeEventListener('keydown', key, true); ov.remove(); document.querySelectorAll('[data-minbadge]').forEach(b => { b.innerHTML = minBadge(e.date); }); };
+  const key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
+  document.addEventListener('keydown', key, true);
+  ov.addEventListener('click', ev => { if (bgClick(ev, ov) || ev.target.closest('.histx')) close(); });
+  document.body.append(ov);
+  minMount(ov, e);
+}
 function minMount(ov, e) {
   const box = ov.querySelector('[data-minbox]'); if (!box) return;
   const draft = MIN.draft[e.date] ||= {video:'', pct:{}};
-  box.innerHTML = '<h4>🎨 Miniatury <span class="ch">– vidíš jen ty; vyrábí je tvoje PC přes Claude</span></h4><div class="minst"></div><div class="minsets"></div><div class="minabw"></div>';
+  box.innerHTML = '<div class="minst"></div><div class="minsets"></div><div class="minabw"></div>';
   let sig = null;
   const vid = () => MIN.st?.videa?.[e.date] || {};
   const statusHtml = () => {
-    const v = vid(), pend = (MIN.pend[e.date] || 0) > (v.pozadavek || 0), run = v.stav === 'bezi' && minAlive();
-    const pc = !MIN.st ? '' : minAlive() ? '<span class="tag">🟢 PC hlídá</span>' : '<span class="tag">⚪ PC teď nehlídá</span>';
-    const s = run ? `⏳ <b>Vyrábí se</b> (${Math.max(1, Math.round((Date.now() - v.zacatek) / 60e3))} min) <span class="ch">${esc(v.krok || '')}</span>`
-      : pend ? (minAlive() ? '📨 Požadavek odeslán – PC ho převezme do minuty.' : '📨 Požadavek čeká, až PC začne hlídat.')
-      : v.stav === 'chyba' ? `⚠️ ${esc(v.chyba || 'Výroba selhala')}` : v.stav === 'hotovo' && v.konec ? `✔ Hotovo ${fmtDate(v.konec)}` : '';
+    const v = vid(), alive = minAlive(), pend = (MIN.pend[e.date] || 0) > (v.pozadavek || 0), run = v.stav === 'bezi' && alive;
+    const jiny = alive && Object.entries(MIN.st?.videa || {}).find(([d, x]) => d !== e.date && x.stav === 'bezi');
+    const pc = !MIN.st ? '' : alive ? '<span class="tag">🟢 PC hlídá</span>' : '<span class="tag">⚪ PC teď nehlídá</span>';
+    let s = '';
+    if (run) { // ⏱ odpočet podle minulých výrob (PC posílá odhad_min), tiká každou vteřinu
+      const konec = v.zacatek + (v.odhad_min || 25) * 60e3;
+      s = `<div class="minrun">⏳ <b>Vyrábí se</b> – zbývá asi <b data-mincd="${konec}">${minCd(konec)}</b> <span class="ch">(odhad podle minulých výrob)</span>
+        <div class="minbar"><i data-minbar="${v.zacatek},${konec}" style="width:${minDone(v.zacatek, konec)}%"></i></div><div class="ch">${esc(v.krok || '')}</div></div>`;
+    } else if (pend) s = alive ? (jiny ? `📨 Ve frontě – PC teď dělá miniatury k videu ${esc(jiny[0])}, potom začne tohle.` : '📨 Požadavek odeslán – PC ho převezme do 10 vteřin, pak tu uvidíš odpočet.')
+      : '📨 Požadavek čeká, až počítač začne hlídat (návod níž).';
+    else if (v.stav === 'chyba') s = `⚠️ ${esc(v.chyba || 'Výroba selhala')}`;
+    else if (v.stav === 'hotovo' && v.konec) s = `✔ Hotovo ${fmtDate(v.konec)}`;
     return `<div class="row">${pc}<button class="primary" data-minmake ${run || pend ? 'disabled' : ''}>${v.sady?.length ? '🔄 Vyrobit nové návrhy' : '🎨 Vyrobit miniatury'}</button>${MIN.err ? `<span class="ch">⚠ ${esc(MIN.err)}</span>` : ''}</div>`
-      + (s ? `<div class="row minstav">${s}</div>` : '')
-      + (MIN.st && minAlive() ? '' : '<div class="ch">Na PC spusť <b>S:\\NÁPADY\\MINIATURY\\MINIATURY WEB.bat</b> (okno nech otevřené). Claude z appky pak vyrobí návrhy podle Kalendáře – název, další názvy, scénář, inspirace a poznámka k miniatuře.</div>')
+      + (s ? `<div class="minstav">${s}</div>` : '')
+      + (MIN.st && alive ? '' : '<div class="minwarn">⚪ <b>Počítač teď nehlídá.</b> Na PC dvakrát klikni na <b>MINIATURY WEB.bat</b> <span class="ch">(složka S:\\NÁPADY\\MINIATURY)</span> a okno nech otevřené. Výroba se pak spustí sama a tady uvidíš odpočet.</div>')
       + (v.zprava && !run ? `<div class="ch">🤖 ${esc(v.zprava)}</div>` : '');
   };
-  const setsHtml = () => (vid().sady || []).map((s, i) => `<details class="minsada"${i === 0 ? ' open' : ''}><summary><b>${esc(s.styl)}</b> <span class="ch">· ${s.navrhy.length} návrhů</span></summary>
+  // 🎯 odhad AI (mozek na prokliky + logika Brawl Stars): šance na nejvyšší proklik v sadě; ✍️ názvy, které k miniatuře vymyslela
+  const nazvyHtml = x => (x.nazvy || []).length ? `<div class="minnaz">${x.nazvy.map(t => `<div><button type="button" class="calcopy" data-mincopy="${esc(t.nazev)}" title="Zkopírovat název">📋</button> ${esc(t.nazev)} <span class="ch">${esc(t.styl || '')}</span></div>`).join('')}</div>` : '';
+  const setsHtml = () => (vid().sady?.length ? '<div class="ch minhelp">🎯 = odhad AI, kolik % šance má miniatura na <b>nejvyšší proklik</b> ve své sadě (podle tvých A/B testů, mozku na prokliky a logiky hráčů Brawl Stars). Pod miniaturou jsou názvy, které k ní AI vymyslela – tvým stylem i podle zahraničí.</div>' : '')
+    + (vid().sady || []).map((s, i) => {
+      const nav = [...s.navrhy].sort((a, b) => (b.sance ?? -1) - (a.sance ?? -1) || a.id - b.id), top = nav[0]?.sance != null ? nav[0] : null;
+      return `<details class="minsada"${i === 0 ? ' open' : ''}><summary><b>${esc(s.styl)}</b> <span class="ch">· ${s.navrhy.length} návrhů${top ? ` · 🥇 nejvyšší šance: ${esc(top.text || top.nazev || '#' + top.id)} (${top.sance} %)` : ''}</span></summary>
       ${s.otazky?.length ? `<div class="minq">❓ ${s.otazky.map(esc).join('<br>❓ ')}</div>` : ''}
-      <div class="mingrid">${s.navrhy.map(x => `<figure class="minfig"><button type="button" class="minimgb" data-minopen="${esc(x.soubor)}" title="${esc(x.proc || '')}"><img data-minimg="${esc(x.soubor)}" alt=""></button>
-        <figcaption><b>${x.id}.</b> ${esc(x.text || x.nazev || '')}${x.tema ? ` <span class="ch">${esc(minTema(x.tema))}</span>` : ''}
-        <label class="minpct" title="% z A/B testu (YouTube Studio → Test a porovnání)">A/B <input type="number" min="0" max="100" step="0.1" data-minpct="${esc(x.soubor)}" value="${draft.pct[x.soubor] ?? ''}"> %</label></figcaption></figure>`).join('')}</div></details>`).join('');
+      <div class="mingrid">${nav.map((x, k) => `<figure class="minfig"><button type="button" class="minimgb" data-minopen="${esc(x.soubor)}" title="${esc(x.proc || 'Otevřít ve velkém')}">${x.sance != null ? `<span class="minsance${k === 0 && top ? ' top' : ''}" title="Odhad AI: šance na nejvyšší proklik v této sadě">${k === 0 && top ? '🥇 ' : ''}🎯 ${x.sance} %</span>` : ''}<img data-minimg="${esc(x.soubor)}" alt=""></button>
+        <figcaption><div class="minfc"><b>${x.id}.</b> ${esc(x.text || x.nazev || '')}${x.tema ? ` <span class="ch">${esc(minTema(x.tema))}</span>` : ''}
+        <label class="minpct" title="% z A/B testu (YouTube Studio → Test a porovnání)">A/B <input type="number" min="0" max="100" step="0.1" data-minpct="${esc(x.soubor)}" value="${draft.pct[x.soubor] ?? ''}"> %</label></div>
+        ${x.sance_proc ? `<div class="ch minproc">🤖 ${esc(x.sance_proc)}</div>` : ''}${nazvyHtml(x)}</figcaption></figure>`).join('')}</div></details>`; }).join('');
   const abHtml = () => {
     const a = MIN.ab?.[e.date] || {}, st = minStats();
     const tab = (rows, h) => rows.length ? `<table class="mintab"><tr><th>${h}</th><th>Ø A/B</th><th>výhry</th><th>proklik</th></tr>${rows.map(r => `<tr><td>${esc(r.k)}</td><td>${r.avg.toFixed(1)} %</td><td>${r.wins}/${r.n}</td><td>${r.ctr != null ? r.ctr.toFixed(1) + ' %' : '–'}</td></tr>`).join('')}</table>` : '';
@@ -4350,6 +4397,7 @@ function minMount(ov, e) {
   box.addEventListener('click', async ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.minopen) { const u = await minImg(b.dataset.minopen).catch(() => ''); if (u) window.open(u, '_blank'); return; }
+    if (b.dataset.mincopy != null) { try { await navigator.clipboard.writeText(b.dataset.mincopy); status('📋 Zkopírováno: ' + b.dataset.mincopy); } catch { status('⚠ Kopírování nejde – název označ ručně', true); } return; }
     if (b.matches('[data-minmake]')) {
       b.disabled = true;
       try { await minRequest(e); status('🎨 Požadavek na miniatury odeslán na PC.'); }
@@ -4372,6 +4420,11 @@ function minMount(ov, e) {
   draw();
   minPull(true).then(draw);
   const iv = setInterval(async () => { if (!box.isConnected) return clearInterval(iv); if (document.hidden) return; await minPull(true); draw(); }, 10e3);
+  const tik = setInterval(() => { // ⏱ odpočet tiká každou vteřinu
+    if (!box.isConnected) return clearInterval(tik);
+    box.querySelectorAll('[data-mincd]').forEach(x => { x.textContent = minCd(+x.dataset.mincd); });
+    box.querySelectorAll('[data-minbar]').forEach(x => { const [a, k] = x.dataset.minbar.split(',').map(Number); x.style.width = minDone(a, k) + '%'; });
+  }, 1e3);
 }
 // ---------- 📷 Fotky ke scénáři (kalendář) ----------
 // Fotka se zmenší (delší strana max 2560 px, JPEG) a nahraje na Google Disk do složky „fotky“ i s malým náhledem.
