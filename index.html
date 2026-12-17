@@ -1254,7 +1254,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-16.221';
+const APP_VERSION = '2026-12-17.222';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -4060,7 +4060,7 @@ function calEditor(id, date, focusScript, edit = true) {
       <details><summary class="ch">✏️ Odkazy ručně</summary><textarea class="calin" data-f="inspo" rows="2" placeholder="Odkazy na videa z YouTube (každý na řádek)">${esc(e.inspo)}</textarea></details>` : ''}
     ${showThumb ? `<h4>🖼️ Co chci na miniatuře <span class="ch">(pro grafika)</span></h4>
     ${own ? `<textarea class="calin" data-f="thumb" rows="3" placeholder="Např. já s překvapeným obličejem vlevo, Spike vpravo, velký nápis 1000 BOXŮ, červené šipky…">${esc(e.thumb)}</textarea><div class="calping">${pingInfo()}</div>` : `<div class="caltxt">${esc(e.thumb)}</div>`}` : ''}
-    ${admin && all[e.id] ? `<div class="row minrow"><button type="button" class="minbtn" data-minwin title="Návrhy miniatur od AI z tvého PC – otevře se ve vlastním okně (vidíš jen ty)">🎨 Miniatury z AI</button><span class="ch" data-minbadge>${minBadge(e.date)}</span></div>` : ''}
+    ${admin && all[e.id] ? `<div class="row minrow"><button type="button" class="minbtn" data-minwin title="Návrhy miniatur od AI z tvého PC – otevře se ve vlastním okně (vidíš jen ty)">🎨 Miniatury z AI</button><span class="ch" data-minbadge>${minBadge(e)}</span></div>` : ''}
     ${showScript ? `<h4>📝 Scénář <button data-calfull title="Samostatné okno – posuneš si ho kamkoli, i na druhý monitor">🪟 Otevřít v okně</button>${own ? ' <button data-caltext>📥 Vložit z uložených</button>' : ''}</h4>
     ${own ? `<label class="chkopt"><input type="checkbox" data-f="checks" ${e.checks ? 'checked' : ''}> ☑️ Fajfkování řádků v okně scénáře <span class="ch">(každý řádek si při natáčení odškrtneš)</span>${(e.done || []).length ? ` <button type="button" data-calundone>↺ Zrušit fajfky (${e.done.length})</button>` : ''}</label>` : ''}
     ${own ? `<textarea class="calin script" data-f="script" rows="10" placeholder="Úvod – hook v prvních 5 vteřinách…">${esc(e.script)}</textarea>` : `<div class="caltxt script">${esc(e.script)}</div>`}` : ''}
@@ -4229,7 +4229,7 @@ function calEditor(id, date, focusScript, edit = true) {
   fillPhotos(ov); // 📷 náhledy fotek z Disku
   if (admin && all[e.id]) { // 🎨 jen tlačítko – miniatury se otevřou ve vlastním okně (vzhled kalendáře zůstává stejný)
     ov.querySelector('[data-minwin]')?.addEventListener('click', ev => { ev.stopPropagation(); minWin(e); });
-    minPull(false).then(() => { const b = ov.querySelector('[data-minbadge]'); if (b) b.innerHTML = minBadge(e.date); });
+    minPull(false).then(() => { const b = ov.querySelector('[data-minbadge]'); if (b) b.innerHTML = minBadge(e); });
   }
   // poslané z Přenosu / Nápadů → otevřít rovnou u scénáře, kurzor za vloženým textem
   const sc = ov.querySelector('[data-f="script"]');
@@ -4287,12 +4287,13 @@ async function minImg(name) { // JPG návrhu ze soukromé složky „miniatury�
 async function minRequest(e) { // fronta požadavků – píše jen web, PC jen čte (bere ty novější, než naposled zpracoval)
   const f = await minNewest('miniatury_pozadavek.json');
   let d = {}; if (f) try { d = await (await dGet(f.id)).json(); } catch {}
-  const fronta = (d.fronta || []).filter(x => x.datum !== e.date && Date.now() - (x.t || 0) < 7 * 864e5);
-  fronta.push({datum:e.date, nazev:e.title || '', t:Date.now()});
+  // (id videa: PC si podle něj najde aktuální den videa – i když ho mezitím přesuneš)
+  const fronta = (d.fronta || []).filter(x => (x.id ? x.id !== e.id : x.datum !== e.date) && Date.now() - (x.t || 0) < 7 * 864e5);
+  fronta.push({datum:e.date, id:e.id, nazev:e.title || '', t:Date.now()});
   await dUpload('miniatury_pozadavek.json', await minPriv(), new Blob([JSON.stringify({fronta})], {type:'application/json'}), f?.id);
-  MIN.pend[e.date] = Date.now();
+  MIN.pend[e.id] = Date.now();
 }
-async function minShots(date, files) { // 📎 screeny pro AI → soukromá složka miniatury_podklady/<datum> (Disk pro počítač → PC)
+async function minShots(date, files) { // 📎 screeny pro AI → soukromá složka miniatury_podklady/<id videa> (Disk pro počítač → PC)
   const p = await minPriv();
   const dir = async (name, par) => (await dList(`name='${dEsc(name)}' and '${par}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`))[0]?.id || await dFolder(name, par);
   const root = MIN.shotRoot ||= await dir('miniatury_podklady', p);
@@ -4304,10 +4305,11 @@ async function minShots(date, files) { // 📎 screeny pro AI → soukromá slo�
   }
   return n;
 }
-async function minAbSave(date, entry) {
+async function minAbSave(e, entry) {
   const f = await minNewest('miniatury_ab.json');
   let cur = {}; if (f) try { cur = await (await dGet(f.id)).json(); } catch {}
-  cur[date] = {...entry, t:Date.now()};
+  MIN.ab = cur;
+  cur[minAbKey(e)] = {...entry, id:e.id, t:Date.now()};
   await dUpload('miniatury_ab.json', await minPriv(), new Blob([JSON.stringify(cur)], {type:'application/json'}), f?.id);
   MIN.ab = cur;
 }
@@ -4337,9 +4339,19 @@ function minStats() {
   return Object.entries(by).map(([k, s]) => ({k, avg:s.sum / s.n, n:s.n, wins:s.wins, ctr:s.ctr.length ? s.ctr.reduce((a, b) => a + b) / s.ctr.length : null}))
     .sort((a, b) => b.avg - a.avg);
 }
+// 🔗 miniatury patří VIDEU (id z Kalendáře), ne dni – po přesunu / prohození videa jdou s ním (Sami 17. 12.);
+// PC je do minuty přestěhuje i na Disku, do té doby je web najde podle id. Záznam cizího videa na tom dni se neukáže.
+function minKey(e) {
+  const V = MIN.st?.videa || {}, k = Object.keys(V).find(d => V[d]?.id && V[d].id === e.id);
+  return k || (V[e.date]?.id && V[e.date].id !== e.id ? null : e.date);
+}
+function minAbKey(e) {
+  const A = MIN.ab || {}, k = Object.keys(A).find(d => A[d]?.id && A[d].id === e.id);
+  return k || (A[e.date]?.id && A[e.date].id !== e.id ? e.id : e.date);
+}
 // tlačítko v Kalendáři: jen krátký stav vedle něj (vzhled kalendáře zůstává)
-function minBadge(d) {
-  const v = MIN.st?.videa?.[d]; if (!v) return '';
+function minBadge(e) {
+  const v = MIN.st?.videa?.[minKey(e)]; if (!v) return '';
   const k = (v.sady || []).reduce((a, s) => a + s.navrhy.length, 0);
   return v.stav === 'bezi' && minAlive() ? '⏳ vyrábí se…' : k ? `${k} návrhů` + (v.stav === 'chyba' ? ' · ⚠️ poslední výroba selhala' : '') : '';
 }
@@ -4354,7 +4366,7 @@ function minWin(e) {
   const ov = document.createElement('div'); ov.className = 'histov minov';
   ov.innerHTML = `<div class="histbox minwin"><button class="histx" title="Zavřít">✖</button><h2>🎨 Miniatury z AI</h2>
     <div class="ch">${esc(e.title || '')} · vidíš jen ty · vyrábí je tvoje PC přes Clauda (předplatné, nic se neplatí)</div><div data-minbox></div></div>`;
-  const close = () => { document.removeEventListener('keydown', key, true); ov.remove(); document.querySelectorAll('[data-minbadge]').forEach(b => { b.innerHTML = minBadge(e.date); }); };
+  const close = () => { document.removeEventListener('keydown', key, true); ov.remove(); document.querySelectorAll('[data-minbadge]').forEach(b => { b.innerHTML = minBadge(e); }); };
   const key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
   document.addEventListener('keydown', key, true);
   ov.addEventListener('click', ev => { if (bgClick(ev, ov) || ev.target.closest('.histx')) close(); });
@@ -4363,23 +4375,23 @@ function minWin(e) {
 }
 function minMount(ov, e) {
   const box = ov.querySelector('[data-minbox]'); if (!box) return;
-  const draft = MIN.draft[e.date] ||= {video:'', pct:{}};
+  const draft = MIN.draft[e.id] ||= {video:'', pct:{}};
   // 📎 screeny pro AI – mimo .minst (ta se co 10 s překresluje a otevřený výběr souborů by se ztratil)
   box.innerHTML = '<div class="minst"></div><div class="row minshots"><label class="minbtn" title="Vyber screeny (nebo je sem vlož Ctrl+V) – AI je použije při další výrobě">📎 Poslat screeny pro AI<input type="file" accept="image/*" multiple data-minshots hidden></label><span class="ch" data-minshotinfo>Třeba vzácnou věc, odměnu nebo obrazovku ze hry – AI ji při další výrobě použije.</span></div><div class="minsets"></div><div class="minabw"></div>';
   const shots = async files => {
     const info = box.querySelector('[data-minshotinfo]'), imgs = [...files].filter(f => /^image\//.test(f.type));
     if (!imgs.length) return;
     info.textContent = `📤 Posílám ${imgs.length} screen(y)…`;
-    try { const n = await minShots(e.date, imgs); info.textContent = `📎 Posláno ${n} – použijí se při další výrobě (🔄 Vyrobit nové návrhy).`; status(`📎 ${n} screen(y) uložené jen do soukromé složky.`); }
+    try { const n = await minShots(e.id || e.date, imgs); info.textContent = `📎 Posláno ${n} – použijí se při další výrobě (🔄 Vyrobit nové návrhy).`; status(`📎 ${n} screen(y) uložené jen do soukromé složky.`); }
     catch (err) { info.textContent = '⚠ ' + (err.message === 'auth' ? 'přihlášení k Disku vypršelo – připoj ho znovu' : err.message); }
   };
   box.addEventListener('change', ev => { if (ev.target.matches('[data-minshots]')) { shots(ev.target.files); ev.target.value = ''; } });
   ov.addEventListener('paste', ev => { const f = [...(ev.clipboardData?.files || [])]; if (f.length) { ev.preventDefault(); shots(f); } });
   let sig = null;
-  const vid = () => MIN.st?.videa?.[e.date] || {};
+  const vid = () => MIN.st?.videa?.[minKey(e)] || {};
   const statusHtml = () => {
-    const v = vid(), alive = minAlive(), pend = (MIN.pend[e.date] || 0) > (v.pozadavek || 0), run = v.stav === 'bezi' && alive;
-    const jiny = alive && Object.entries(MIN.st?.videa || {}).find(([d, x]) => d !== e.date && x.stav === 'bezi');
+    const v = vid(), alive = minAlive(), pend = (MIN.pend[e.id] || 0) > (v.pozadavek || 0), run = v.stav === 'bezi' && alive;
+    const jiny = alive && Object.entries(MIN.st?.videa || {}).find(([d, x]) => d !== minKey(e) && x.stav === 'bezi');
     const pc = !MIN.st ? '' : alive ? '<span class="tag">🟢 PC hlídá</span>' : '<span class="tag">⚪ PC teď nehlídá</span>';
     let s = '';
     if (run) { // ⏱ odpočet podle minulých výrob (PC posílá odhad_min), tiká každou vteřinu
@@ -4407,7 +4419,7 @@ function minMount(ov, e) {
         <figcaption>${nazvyHtml(x)}<div class="minfc ch"><b>${x.id}.</b> ${esc(x.text || '')}${x.tema ? ` · ${esc(minTema(x.tema))}` : ''}</div>
         ${x.sance_proc ? `<div class="ch minproc">🤖 ${esc(x.sance_proc)}</div>` : ''}</figcaption></figure>`).join('')}</div></details>`; }).join('');
   const abHtml = () => {
-    const a = MIN.ab?.[e.date] || {}, st = minStats();
+    const a = MIN.ab?.[minAbKey(e)] || {}, st = minStats();
     const tab = (rows, h) => rows.length ? `<table class="mintab"><tr><th>${h}</th><th>Ø A/B</th><th>výhry</th><th>proklik</th></tr>${rows.map(r => `<tr><td>${esc(r.k)}</td><td>${r.avg.toFixed(1)} %</td><td>${r.wins}/${r.n}</td><td>${r.ctr != null ? r.ctr.toFixed(1) + ' %' : '–'}</td></tr>`).join('')}</table>` : '';
     // A/B zápis je sbalený dole (Sami 16. 12.: řádek A/B pod každou miniaturou pryč) – AI se z něj dál učí
     const pol = (vid().sady || []).flatMap(s => s.navrhy.map(x => `<label class="minpct">${esc(s.styl.replace(/ \(.*\)$/, ''))} ${x.id}. ${esc(x.text || '')} <input type="number" min="0" max="100" step="0.1" data-minpct="${esc(x.soubor)}" value="${draft.pct[x.soubor] ?? ''}"> %</label>`)).join('');
@@ -4421,7 +4433,7 @@ function minMount(ov, e) {
   const fill = () => box.querySelectorAll('img[data-minimg]:not([src])').forEach(async im => { try { const u = await minImg(im.dataset.minimg); if (u) im.src = u; } catch {} });
   const draw = () => {
     if (!box.isConnected) return;
-    if (!draft.loaded && MIN.ab) { const a = MIN.ab[e.date] || {}; draft.video ||= a.video || ''; for (const [k, v] of Object.entries(a.navrhy || {})) draft.pct[k] ??= v.pct; draft.loaded = true; sig = null; }
+    if (!draft.loaded && MIN.ab) { const a = MIN.ab[minAbKey(e)] || {}; draft.video ||= a.video || ''; for (const [k, v] of Object.entries(a.navrhy || {})) draft.pct[k] ??= v.pct; draft.loaded = true; sig = null; }
     if (!draft.video && ZISK.rows) draft.video = ZISK.rows.find(v => String(v.pub || '').slice(0, 10) === e.date)?.id || '';
     box.querySelector('.minst').innerHTML = statusHtml();
     const s = JSON.stringify(vid().sady || []);
@@ -4449,11 +4461,11 @@ function minMount(ov, e) {
     const yt = ytIds(draft.video)[0] || (/^[\w-]{11}$/.test(draft.video) ? draft.video : '');
     const all = Object.fromEntries((vid().sady || []).flatMap(s => s.navrhy.map(x => [x.soubor, {styl:s.styl, tema:x.tema || '', text:x.text || ''}])));
     const navrhy = Object.fromEntries(Object.entries(draft.pct).filter(([k, v]) => all[k] && v > 0).map(([k, v]) => [k, {...all[k], pct:v}]));
-    const entry = {video:yt, nazev:e.title || '', navrhy, ctr:MIN.ab?.[e.date]?.ctr || null};
+    const entry = {video:yt, nazev:e.title || '', navrhy, ctr:MIN.ab?.[minAbKey(e)]?.ctr || null};
     b.disabled = true;
     try {
       if (b.matches('[data-minctr]')) { if (!yt) throw new Error('nejdřív vlož odkaz na vydané video'); entry.ctr = await minCtr(yt, e.date); }
-      await minAbSave(e.date, entry);
+      await minAbSave(e, entry);
       status(b.matches('[data-minctr]') ? `📈 Proklik miniatury videa: ${entry.ctr.pct} % (uloženo jen do soukromé složky)` : '💾 A/B výsledky uložené (jen do soukromé složky).');
     } catch (err) { status('⚠ ' + (err.message === 'auth' ? 'přihlášení k Disku vypršelo – připoj ho znovu' : err.message), true); }
     b.disabled = false; box.querySelector('.minabw').innerHTML = abHtml();
