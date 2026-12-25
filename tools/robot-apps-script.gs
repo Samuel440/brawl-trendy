@@ -182,6 +182,39 @@ function ytAll_(chunks) { // [[id…50]] → [{items, err}]
     .map(r => { const c = r.getResponseCode(); if (c !== 200) return {err: c + ' ' + r.getContentText().slice(0, 200), items: []}; try { return {items: JSON.parse(r.getContentText()).items || []}; } catch (e) { return {err: 'json', items: []}; } });
 }
 
+// 💰 SPOLEČNÉ POČÍTADLO (25/12 „už to využilo limit v 18:38“): limit YouTube (100 hledání + 10 000 dotazů denně, od 9:00 do 9:00)
+// je JEDEN pro stránku, robota, PC i GitHub. Každý si dřív hlídal jen svůj strop → dohromady ho přečerpali. Teď má každý
+// svůj řádek ve sdíleném bt_qs (soubory s_bt_qs__*.json) a robot se před hledáním podívá, kolik už vzali ostatní.
+const den_ = () => Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd');
+const hodina_ = () => { const [h, m] = Utilities.formatDate(new Date(), 'America/Los_Angeles', 'H:m').split(':').map(Number); return h + m / 60; }; // hodin od 9:00
+function qsSoubory_() { // {moje, vse} – id souborů počítadla (hledá se na Disku jen jednou za 6 h; soubor robota zakládá PC)
+  const c = CacheService.getScriptCache(), z = JSON.parse(c.get('qs_files') || 'null'); if (z) return z;
+  const o = {moje: '', vse: []}, it = folder_().searchFiles("title contains 's_bt_qs__' and trashed = false");
+  while (it.hasNext()) { const f = it.next(), n = f.getName(); if (!/^s_bt_qs__.*\.json$/.test(n)) continue; o.vse.push(f.getId()); if (n === `s_bt_qs__${ROBOT}.json`) o.moje = f.getId(); }
+  c.put('qs_files', JSON.stringify(o), o.moje ? 21600 : 1200);
+  return o;
+}
+function qsCti_() { // řádky všech (u každého platí ten nejnovější)
+  const out = {};
+  for (const d of dGetAll_(qsSoubory_().vse)) for (const id in (d && d.v) || {}) { const e = d.v[id]; if (e && (!out[id] || (e.at || 0) > (out[id].at || 0))) out[id] = e; }
+  return out;
+}
+function spotreba_(s, q) { // připočítat moje hledání / dotazy; vrátí dnešní součet robota
+  const lock = LockService.getScriptLock(), ok = lock.tryLock(10000);
+  try {
+    const p = PropertiesService.getScriptProperties(), d = den_(), dnes = p.getProperty('qs_d') === d;
+    const o = {d, s: (dnes ? +p.getProperty('qs_s') || 0 : 0) + s, q: (dnes ? +p.getProperty('qs_q') || 0 : 0) + q};
+    if (s || q || !dnes) p.setProperties({qs_d: d, qs_s: String(o.s), qs_q: String(o.q)});
+    return o;
+  } finally { if (ok) lock.releaseLock(); }
+}
+function qsZapis_() {
+  const f = qsSoubory_(), o = spotreba_(0, 0), now = Date.now();
+  if (!f.moje) { console.log('💰 chybí s_bt_qs__github-action.json – založí ho sběrač na PC'); return; }
+  const last = JSON.parse(PropertiesService.getScriptProperties().getProperty('ns_last') || '{}');
+  if (!dPutAll_([{id: f.moje, doc: {k: 'bt_qs', v: {robot: {d: o.d, s: o.s, q: o.q, who: '', dev: '🤖', at: now, last}}, t: now}}])[0]) CacheService.getScriptCache().remove('qs_files');
+}
+
 // 🔔 Zvoneček: každých 10 minut RSS ručně přidaných (📌) kanálů – zdarma, nebere kvótu YouTube.
 // Nové video hned zapíše do s_bt_new__github-action.json; stránka si ho doplní do Novinek a sběr grafů mu hned počítá body.
 function zvonecek(e) {
@@ -273,7 +306,7 @@ function zvonecek_() {
   if ((added || (nw._robot && nw._robot.at === now)) && !dPutAll_([{id: fid, doc: {k: 'bt_new', v: nw, t: now}}])[0]) cache.remove('zv_new');
   krok('zápis');
   const u = usage_();
-  console.log(`🔔 zkontrolováno ${res.filter(Boolean).length} kanálů (celkem ${Object.keys(lists.manual).length} 📌, ${nSlot} ⏰ v jejich čase, ${Object.keys(lists.auto).length} sledovaných), nových videí: ${added} (z hledání ${ns}), hledání dnes ${(nw._robot || {}).s || 0}/${NS_CAP}, trvalo ${Math.round((Date.now() - t0) / 1000)} s${kroky.length ? ` (nejdéle: ${kroky.join(', ')})` : ''} · za 24 h ${Math.round(u.used / 60e3)}/${BUDGET_MIN} min (zvoneček ${Math.round(u.zv / 60e3)}/${ZV_BUDGET}${light ? ' – šetří, jen 📌 a ⏰' : ''}) · ${SAVE_NAME[lvl]}`);
+  console.log(`🔔 zkontrolováno ${res.filter(Boolean).length} kanálů (celkem ${Object.keys(lists.manual).length} 📌, ${nSlot} ⏰ v jejich čase, ${Object.keys(lists.auto).length} sledovaných), nových videí: ${added} (z hledání ${ns}), hledání dnes ${spotreba_(0, 0).s} (automatika smí ${NS_CAP}), trvalo ${Math.round((Date.now() - t0) / 1000)} s${kroky.length ? ` (nejdéle: ${kroky.join(', ')})` : ''} · za 24 h ${Math.round(u.used / 60e3)}/${BUDGET_MIN} min (zvoneček ${Math.round(u.zv / 60e3)}/${ZV_BUDGET}${light ? ' – šetří, jen 📌 a ⏰' : ''}) · ${SAVE_NAME[lvl]}`);
 }
 // obvyklý čas vydávání kanálu (minuta dne v UTC): aspoň 3 videa za 14 dní vyšla do ±45 min od sebe, jinak null
 function slot_(mins) {
@@ -286,6 +319,7 @@ function slot_(mins) {
 }
 
 // 🕐 Nejnovější videa každého státu (hledání order=date) podle místního času – v hlavní čas vydávání častěji, v noci vůbec.
+// (25/12) intervaly spočítané tak, aby 13 států vyšlo na CELÝ den z dílu automatiky (NS_CAP); stejné má stránka (newestEvery) a PC
 const COUNTRIES = [
   {id:'it', lang:'it', region:'IT', tz:'Europe/Rome'}, {id:'de', lang:'de', region:'DE', tz:'Europe/Berlin'},
   {id:'ru', lang:'ru', region:'RU', tz:'Europe/Moscow', q:'brawl stars|бравл старс'}, {id:'ua', lang:'uk', region:'UA', tz:'Europe/Kyiv', q:'brawl stars|бравл старс'},
@@ -294,34 +328,44 @@ const COUNTRIES = [
   {id:'tr', lang:'tr', region:'TR', tz:'Europe/Istanbul'}, {id:'jp', lang:'ja', region:'JP', tz:'Asia/Tokyo', q:'brawl stars|ブロスタ'},
   {id:'kr', lang:'ko', region:'KR', tz:'Asia/Seoul', q:'brawl stars|브롤스타즈'}, {id:'en', lang:'en', region:'US', tz:'America/New_York'},
   {id:'cz', lang:'cs', region:'CZ', tz:'Europe/Prague'}];
-const NS_CAP = 55;
+const NS_CAP = 55, HLEDANI_MAX = 90; // díl automatiky (robot + PC + stránka, když robot stojí) · přes 90 celkem už jen tvoje ruční hledání
 function nsEvery_(c, d) {
   const h = +Utilities.formatDate(d, c.tz, 'H'), wd = Utilities.formatDate(d, c.tz, 'u'), weekend = wd === '6' || wd === '7';
   if (h < 7 || h >= 23) return 0;
-  return (weekend ? h >= 8 && h < 17 : h >= 12 && h < 17) ? 120 : 240;
+  return weekend ? (h >= 8 && h < 17 ? 180 : 360) : h >= 12 && h < 17 ? 150 : 300;
 }
 function novinky_(nw, now, t0) {
-  const p = PropertiesService.getScriptProperties(), day = Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd');
-  let used = p.getProperty('ns_d') === day ? +(p.getProperty('ns_n') || 0) : 0;
-  const last = JSON.parse(p.getProperty('ns_last') || '{}'), d = new Date(now);
-  const due = COUNTRIES.map(c => ({c, every: nsEvery_(c, d)})).filter(x => x.every && now - (last[x.c.id] || 0) >= x.every * 60e3 - 5 * 60e3)
+  const p = PropertiesService.getScriptProperties(), day = den_(), last = JSON.parse(p.getProperty('ns_last') || '{}'), d = new Date(now);
+  const naRade = () => COUNTRIES.map(c => ({c, every: nsEvery_(c, d)})).filter(x => x.every && now - (last[x.c.id] || 0) >= x.every * 60e3 - 5 * 60e3)
     .sort((a, b) => (last[a.c.id] || 0) - (last[b.c.id] || 0)).slice(0, 2);
-  let added = 0;
+  let due = now < (+p.getProperty('ns_stop') || 0) ? [] : naRade(), added = 0, hledano = 0;
+  const ja = spotreba_(0, 0); let auto = ja.s, vse = ja.s;
+  const strop = NS_CAP * Math.min(1, (hodina_() + 6) / 24); // díl se uvolňuje postupně, ať zbude i na noc a ráno
+  if (due.length) { // kolik dnes vzali ostatní a co před chvílí prohledal PC
+    const r = qsCti_();
+    for (const id in r) {
+      const e = r[id]; if (id === 'robot' || e.who) continue;
+      if (e.d === day) { vse += e.s || 0; auto += id === 'pc' ? e.s || 0 : e.n || 0; }
+      for (const cid in e.last || {}) last[cid] = Math.max(last[cid] || 0, e.last[cid]);
+    }
+    due = naRade();
+  }
   for (const {c} of due) {
-    if (used >= NS_CAP || Date.now() - t0 > MAX_MS - 30e3) break;
+    if (Date.now() - t0 > MAX_MS - 30e3) break;
+    if (auto >= strop || vse >= HLEDANI_MAX) { console.log(`🕐 hledání počká – automatika dnes ${auto} (teď smí ${Math.floor(strop)}), všichni dohromady ${vse}/100`); break; }
     let r;
     try { r = YouTube.Search.list('snippet', {type: 'video', order: 'date', maxResults: 50, q: c.q || 'brawl stars', relevanceLanguage: c.lang, regionCode: c.region,
       publishedAfter: new Date(now - 24 * H).toISOString().replace(/\.\d+Z$/, 'Z')}); }
-    catch (e) { console.log('🕐 hledání', c.id, e.message); if (/quota/i.test(e.message)) used = NS_CAP; break; }
-    used++; last[c.id] = now;
+    catch (e) { console.log('🕐 hledání', c.id, e.message); if (/quota/i.test(e.message)) p.setProperty('ns_stop', String(now + H)); break; } // odmítnuto → za hodinu znovu
+    spotreba_(1, 1); auto++; vse++; hledano++; last[c.id] = now;
     for (const it of r.items || []) {
       const vid = it.id && it.id.videoId; if (!vid || nw[vid]) continue;
       nw[vid] = {cid: c.id, pub: it.snippet.publishedAt, ch: it.snippet.channelId, at: now, s: 1}; added++;
     }
     console.log(`🕐 nejnovější ${c.id}: +${added}`);
   }
-  p.setProperty('ns_d', day); p.setProperty('ns_n', String(used)); p.setProperty('ns_last', JSON.stringify(last));
-  nw._robot = {at: now, d: day, s: used, last};
+  if (hledano) { p.setProperty('ns_last', JSON.stringify(last)); qsZapis_(); }
+  nw._robot = {at: now, d: day, s: 0, last}; // (počet hledání je v bt_qs; s: 0 = starší verze stránky ho nesečte dvakrát)
   return added;
 }
 
@@ -470,6 +514,8 @@ function run_(web) {
     });
     if (stop) break;
   }
+
+  if (calls) try { spotreba_(0, calls); qsZapis_(); } catch (e) { console.log('💰 počítadlo:', e.message); }
 
   // 5) zápis (souběžně): spláchnuté koše (velký soubor se vším + prázdný horký) a horké soubory s novými body
   // (přečíst + připsat + zapsat jen koše, kam přibyly body; co se nepovede, zkusí se příště – body čekají v paměti)

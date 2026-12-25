@@ -86,6 +86,19 @@ def dget(s, f):
         d = r.json(); return d if isinstance(d, dict) else None
     except Exception as e: log('nejde přečíst', f['name'], e); return None
 
+def pocitadlo(s, folder, calls):
+    # 💰 společné počítadlo limitů YouTube (stránka, robot, PC, GitHub – viz robot-apps-script.gs): můj řádek „github“.
+    # Soubor zakládá PC (servisní účet zakládat nesmí); když chybí, nic se neděje.
+    from zoneinfo import ZoneInfo
+    f = dlist(s, f"'{folder}' in parents and name='s_bt_qs__github.json' and trashed=false")
+    if not f or not calls: return
+    den, now = datetime.now(ZoneInfo('America/Los_Angeles')).strftime('%Y-%m-%d'), int(time.time() * 1000)
+    e = ((dget(s, f[0]) or {}).get('v') or {}).get('github') or {}
+    q = calls + (e.get('q') or 0 if e.get('d') == den else 0)
+    doc = {'k': 'bt_qs', 'v': {'github': {'d': den, 's': 0, 'q': q, 'who': '', 'dev': '🐙', 'at': now}}, 't': now}
+    r = s.patch(f"https://www.googleapis.com/upload/drive/v3/files/{f[0]['id']}", params={'uploadType': 'media'}, data=json.dumps(doc).encode(), headers={'Content-Type': 'application/json'}, timeout=60)
+    log(f'počítadlo: dnes {q} dotazů' if r.status_code < 300 else f'počítadlo se nezapsalo: {r.status_code}')
+
 def main():
     # YouTube: platný API klíč (AIza…), jinak přihlášení servisním účtem – stačí tedy jen GDRIVE_SA_JSON
     key = os.environ.get('YT_API_KEY', '').strip().strip('"\'')
@@ -150,6 +163,8 @@ def main():
         for x in r.json().get('items', []):
             nove.setdefault(bucket(x['id']), {})[x['id']] = [now, int(x.get('statistics', {}).get('viewCount', 0))]; mereno += 1
     log(f'dotazů na YouTube: {calls}, změřeno videí: {mereno}, souborů k zápisu: {len(nove)}')
+    try: pocitadlo(s, folder, calls)
+    except Exception as e: log('počítadlo:', e)
     chyb = 0
     for b in sorted(nove):
         if b not in robot: log('chybí robot soubor', b); chyb += 1; continue

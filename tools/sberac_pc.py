@@ -47,7 +47,8 @@ KROK_S = 60
 SBER_S, ZVON_S = 30 * 60, 10 * 60
 ZIJE_MS = 45 * 60e3           # robot na Googlu zapsal naposledy do 45 min → jede
 MAX_DOTAZU = 900
-NS_CAP = 55                   # hledání nejnovějších (ze 100 denně), stejné jako robot na Googlu
+NS_CAP = 55                   # hledání nejnovějších (ze 100 denně) = díl automatiky: robot + PC + stránka DOHROMADY
+HLEDANI_MAX = 90              # přes 90 hledání celkem už jen ruční hledání na stránce
 VLAKEN = 8
 
 ted_ms = lambda: int(time.time() * 1000)  # noqa: E731
@@ -114,6 +115,7 @@ class Kvota(Exception):
 class YT:
     def __init__(self):
         self.tok, self.do = None, 0
+        self.n = {"s": 0, "q": 0}  # 💰 kolik toho tenhle proces spotřeboval od posledního zápisu do společného počítadla
 
     def pristup(self):
         if not self.tok or time.time() > self.do:
@@ -129,7 +131,10 @@ class YT:
             try:
                 req = urllib.request.Request(url, headers={"Authorization": "Bearer " + self.pristup()})
                 with urllib.request.urlopen(req, timeout=40) as r:
-                    return json.loads(r.read().decode())
+                    d = json.loads(r.read().decode())
+                self.n["q"] += 1
+                self.n["s"] += co == "search"
+                return d
             except urllib.error.HTTPError as e:
                 t = e.read().decode(errors="replace")[:400]
                 if e.code == 401:
@@ -155,12 +160,13 @@ class Sberac:
         self.velke = m.get("velke") or {}  # soubor s body → mt, který už mám přečtený
         self.zv = m.get("zv") or {}        # zvoneček: slots, vse_at, ns_last, ns_d, ns_n, nw
         self.pip = m.get("pip") or {}      # kdy naposled pípl mobil
+        self.qs = m.get("qs") or {}        # 💰 moje dnešní spotřeba {d, s, q}
         self.body = cti(BODY, {}) or {}
         self.stav = cti(STAV, {}) or {}
         self.soubory = []
 
     def uloz(self):
-        pis(PAMET, {"sou": self.sou, "last": self.last, "chk": self.chk, "velke": self.velke, "zv": self.zv, "pip": self.pip})
+        pis(PAMET, {"sou": self.sou, "last": self.last, "chk": self.chk, "velke": self.velke, "zv": self.zv, "pip": self.pip, "qs": self.qs})
         pis(BODY, self.body)
 
     def tep(self, **kw):
@@ -169,6 +175,44 @@ class Sberac:
             pis(STAV, self.stav)
         except Exception:  # noqa: BLE001
             pass
+
+    # --- 💰 společné počítadlo limitů YouTube (stránka, robot, PC a GitHub mají dohromady 100 hledání a 10 000 dotazů denně)
+    def pocitadlo(self):
+        den, n = mistni(PT).strftime("%Y-%m-%d"), self.yt.n
+        novy = self.qs.get("d") != den
+        if not (novy or n["s"] or n["q"]):
+            return
+        if novy:
+            self.qs = {"d": den, "s": 0, "q": 0}
+        self.qs["s"] += n["s"]
+        self.qs["q"] += n["q"]
+        self.yt.n = {"s": 0, "q": 0}
+        # robot ani GitHub si soubor založit nesmí / neumí → připravit jim ho (dál si ho píšou sami)
+        for jm in ("github-action", "github"):
+            if not os.path.exists(os.path.join(SLOZKA, f"s_bt_qs__{jm}.json")):
+                self.na_disk(os.path.join(SLOZKA, f"s_bt_qs__{jm}.json"), {"k": "bt_qs", "v": {}, "t": 0})
+        self.na_disk(os.path.join(SLOZKA, "s_bt_qs__pc.json"), {"k": "bt_qs", "v": {"pc": {
+            **self.qs, "who": "", "dev": "🖥️", "at": ted_ms(), "last": self.zv.get("ns_last") or {}}}, "t": ted_ms()})
+        self.uloz()
+
+    def ostatni(self, den):
+        """(hledání automatiky, hledání všech, kdy kdo naposled prohledal stát) za dnešek, beze mě."""
+        radky, posl = {}, {}
+        for n, cesta, _ in self.soubory:
+            if n.startswith("s_bt_qs__"):
+                for i, e in ((self.nacti(cesta) or {}).get("v") or {}).items():
+                    if isinstance(e, dict) and (e.get("at") or 0) > (radky.get(i, {}).get("at") or 0):
+                        radky[i] = e
+        auto = vse = 0
+        for i, e in radky.items():
+            if i == "pc" or e.get("who"):
+                continue
+            if e.get("d") == den:
+                vse += e.get("s") or 0
+                auto += (e.get("s") if i == "robot" else e.get("n")) or 0
+            for cid, t in (e.get("last") or {}).items():
+                posl[cid] = max(posl.get(cid, 0), t)
+        return auto, vse, posl
 
     # --- Disk
     def projdi(self):
@@ -417,12 +461,13 @@ class Sberac:
         zv["sloty"] = sloty
         hledani, z_hledani = self.nejnovejsi(nw, ted)
         zv["nw"] = nw
-        robot = {"at": ted, "d": zv.get("ns_d", ""), "s": zv.get("ns_n", 0), "last": zv.get("ns_last") or {}, "kdo": "pc"}
+        # (počet hledání je v bt_qs; s: 0 = starší verze stránky ho nesečte dvakrát)
+        robot = {"at": ted, "d": self.qs.get("d", ""), "s": 0, "last": zv.get("ns_last") or {}, "kdo": "pc"}
         self.na_disk(os.path.join(SLOZKA, "s_bt_new__pc.json"), {"k": "bt_new", "v": {**nw, "_robot": robot}, "t": ted})
         self.uloz()
         self.tep(zvonek=ted_ms())
         if vse or novych or z_hledani:
-            log(f"🔔 kanálů {len(ids)} (odpovědělo {ok}) · nových videí {novych} · hledání {hledani} (+{z_hledani}), dnes {zv.get('ns_n', 0)}/{NS_CAP} · {time.time() - t0:.0f} s")
+            log(f"🔔 kanálů {len(ids)} (odpovědělo {ok}) · nových videí {novych} · hledání {hledani} (+{z_hledani}), dnes {self.qs.get('s', 0) + self.yt.n['s']} · {time.time() - t0:.0f} s")
 
     @staticmethod
     def slot(mins):  # obvyklý čas vydávání: aspoň 3 videa do ±45 min od sebe
@@ -434,41 +479,45 @@ class Sberac:
         return nej if kolik >= 3 else None
 
     def nejnovejsi(self, nw, ted):
-        """🕐 Nejnovější videa států hledáním – v hlavní čas vydávání co 2 h, jinak co 4 h, v noci vůbec."""
-        zv, den = self.zv, mistni(PT).strftime("%Y-%m-%d")
-        if zv.get("ns_d") != den:
-            zv.update(ns_d=den, ns_n=0)
-            for n, cesta, _ in self.soubory:  # robot na Googlu už dnes mohl část hledání spotřebovat
-                if n.startswith("s_bt_new__github-action"):
-                    r = ((self.nacti(cesta) or {}).get("v") or {}).get("_robot") or {}
-                    if r.get("d") == den:
-                        zv["ns_n"] = max(zv["ns_n"], r.get("s") or 0)
-        posl = zv.setdefault("ns_last", {})
+        """🕐 Nejnovější videa států hledáním (stejné intervaly jako robot: nsEvery_). Díl automatiky se uvolňuje postupně do 9:00."""
+        zv, pt = self.zv, mistni(PT)
+        den, posl = pt.strftime("%Y-%m-%d"), zv.setdefault("ns_last", {})
+        if ted < zv.get("ns_stop", 0):
+            return 0, 0
+        ja = (self.qs.get("s", 0) if self.qs.get("d") == den else 0) + self.yt.n["s"]
+        auto, vse, jini = self.ostatni(den)
+        auto, vse = auto + ja, vse + ja
+        for cid, t in jini.items():
+            posl[cid] = max(posl.get(cid, 0), t)
+        strop = NS_CAP * min(1, (pt.hour + pt.minute / 60 + 6) / 24)
         rada = []
         for cid, (_, _, pasmo, _) in STATY.items():
             m = mistni(pasmo, ted)
             if not 7 <= m.hour < 23:
                 continue
-            hlavni = 8 <= m.hour < 17 if m.weekday() >= 5 else 12 <= m.hour < 17
-            if ted - posl.get(cid, 0) >= (120 if hlavni else 240) * 60e3 - 5 * 60e3:
+            if m.weekday() >= 5:
+                kazdych = 180 if 8 <= m.hour < 17 else 360
+            else:
+                kazdych = 150 if 12 <= m.hour < 17 else 300
+            if ted - posl.get(cid, 0) >= kazdych * 60e3 - 5 * 60e3:
                 rada.append(cid)
         kolik = pridano = 0
         for cid in sorted(rada, key=lambda c: posl.get(c, 0))[:2]:
-            if zv["ns_n"] >= NS_CAP or ted < self.stav.get("kvota_do", 0):
+            if auto >= strop or vse >= HLEDANI_MAX or ted < self.stav.get("kvota_do", 0):
                 break
             jaz, reg, _, q = STATY[cid]
             try:
                 od = dt.datetime.fromtimestamp((ted - 24 * H) / 1000, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 r = self.yt.get("search", part="snippet", type="video", order="date", maxResults=50, q=q or "brawl stars",
                                 relevanceLanguage=jaz, regionCode=reg, publishedAfter=od)
-            except Kvota:
-                zv["ns_n"] = NS_CAP
+            except Kvota as e:
+                log("🕐 hledání Google odmítl, za hodinu znovu:", e)
+                zv["ns_stop"] = ted + H
                 break
             except Exception as e:  # noqa: BLE001
                 log("🕐 hledání", cid, e)
                 break
-            zv["ns_n"] += 1
-            kolik += 1
+            auto, vse, kolik = auto + 1, vse + 1, kolik + 1
             posl[cid] = ted
             for it in r.get("items") or []:
                 vid = (it.get("id") or {}).get("videoId")
@@ -544,6 +593,10 @@ def smycka():
                 log(f"⚠ {co}: {type(e).__name__}: {e}")
                 s.stav["chyba"] = f"{co}: {e}"[:300]
                 dalsi[co] = time.time() + min(kazdych[co], 300)  # po chybě zkusit znovu za 5 min
+            try:
+                s.pocitadlo()
+            except Exception as e:  # noqa: BLE001
+                log("💰 počítadlo:", e)
         s.tep()
         time.sleep(KROK_S)
 
@@ -561,3 +614,4 @@ if __name__ == "__main__":
         S = Sberac()
         S.zvonecek()
         S.sber()
+        S.pocitadlo()
