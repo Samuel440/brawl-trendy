@@ -47,6 +47,7 @@ const SET_EVERY = {day: 50 * 60e3, week: 3 * H, month: 6 * H, chs: 6 * H};
 // Běhy z webové aplikace (samooprava) se do limitu nepočítají → tam vždy naplno.
 const BUDGET_MIN = 60;
 const ZV_BUDGET = 22; // 🔔 zvoneček má vlastní strop, ať zbude čas grafům
+const ZV_MAX = 80; // nejvýš kanálů za jeden zvoneček (80 × 144 běhů = 11 500 denně; Google dovolí 20 000 dotazů denně i s grafy)
 function usage_() {
   const p = PropertiesService.getScriptProperties(), all = p.getProperties(), now = Date.now();
   const k = 'rh_' + Math.floor(now / H);
@@ -82,6 +83,8 @@ const beat_ = (k, v) => PropertiesService.getScriptProperties().setProperty(k, S
 
 // ▶ Spusť jednou ručně: nastaví spouštění (grafy co 30 min, zvoneček co 10 min) a hned jednou proběhne.
 function nastavit() {
+  // (25/12) všechna povolení NAJEDNOU – jinak si Google říká po jednom (časovač, čtení Disku, zápis…) a okno se vrací pořád dokola
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   spoustece_();
   console.log('✅ Robot nastavený – grafy každých 30 minut, 🔔 zvoneček každých 10 minut. Teď proběhne poprvé:');
   zvonecek_(); beat_('b_zv');
@@ -139,15 +142,29 @@ function robotFile_(folder, k) {
 }
 // ⚡ Disk a YouTube souběžně (REST + přihlášení robota) – po 20 požadavcích najednou
 const tok_ = () => ScriptApp.getOAuthToken();
-function fetchAll_(reqs) {
-  const out = [];
-  for (let i = 0; i < reqs.length; i += 20) out.push(...UrlFetchApp.fetchAll(reqs.slice(i, i + 20)));
+// (25/12) Google utne moc dotazů v krátkém čase („Služba byla v krátkém čase vyvolána vícekrát…“) a dřív na tom spadl celý běh
+// → počkat 2, 4, 8, 16 s a zkusit stejnou dávku znovu. Denní limit (20 000 dotazů) čekáním nepovolí → hned konec.
+const FETCH_DEN = /one day|per day|jednoho dne|jeden den|za den|denní/i;
+function fetchAll_(reqs, size) {
+  const out = [], n = size || 20;
+  for (let i = 0; i < reqs.length; i += n) {
+    const part = reqs.slice(i, i + n);
+    for (let pokus = 0; ; pokus++) {
+      try { out.push(...UrlFetchApp.fetchAll(part)); break; }
+      catch (e) {
+        const m = String((e && e.message) || e);
+        if (pokus >= 4 || FETCH_DEN.test(m)) throw e;
+        console.log(`⏳ Google brzdí (${m.slice(0, 80)}) – čekám ${2 << pokus} s`);
+        Utilities.sleep((2 << pokus) * 1000);
+      }
+    }
+  }
   return out;
 }
 function dGetAll_(ids) { // [id] → [JSON | null]
   if (!ids.length) return [];
   const t = tok_();
-  return fetchAll_(ids.map(id => ({url: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, headers: {Authorization: 'Bearer ' + t}, muteHttpExceptions: true})))
+  return fetchAll_(ids.map(id => ({url: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, headers: {Authorization: 'Bearer ' + t}, muteHttpExceptions: true})), 8)
     .map((r, i) => { if (r.getResponseCode() !== 200) { console.log('čtení selhalo', ids[i], r.getResponseCode()); return null; } try { return JSON.parse(r.getContentText()); } catch (e) { return null; } });
 }
 function dPutAll_(list) { // [{id, doc}] → [true/false]
@@ -193,43 +210,54 @@ function zvonecek_() {
     lists = {manual, auto};
     cache.put('zv_chans2', JSON.stringify(lists), 3600);
   }
-  const u0 = usage_(), chans = Object.assign({}, lists.manual), lvl = saving_(), light = u0.zv / 60e3 > ZV_BUDGET || u0.used / 60e3 > BUDGET_MIN - 12;
-  const allDue = !cache.get('zv_all') && lvl < 2 && !light;
-  if (allDue) Object.assign(chans, lists.auto);
-  // ⏰ kanály, které vydávají PRAVIDELNĚ ve stejnou dobu, se kontrolují každých 10 min kolem jejich času
-  const oldSlots = JSON.parse(cache.get('zv_slots') || '{}'), nowMin = Math.floor(Date.now() / 60e3) % 1440;
+  const u0 = usage_(), chans = Object.assign({}, lists.auto, lists.manual), lvl = saving_(), light = u0.zv / 60e3 > ZV_BUDGET || u0.used / 60e3 > BUDGET_MIN - 12;
+  if (!Object.keys(chans).length) { console.log('🔔 žádné sledované kanály'); return; }
+  // (25/12) za běh nejvýš ZV_MAX kanálů: nejdřív ty, které na kontrolu čekají nejdéle vůči svému intervalu. Dřív šlo přes 1600 kanálů
+  // naráz → Google to utnul, běh spadl a za 10 min zkoušel to samé znovu. Když je jich na řadě moc, všechny se jen o něco zpozdí.
+  // 📌 každých 10 min · ⏰ kanály, které vydávají PRAVIDELNĚ ve stejnou dobu, kolem jejich času taky co 10 min · ostatní co 4 h
+  const slots = JSON.parse(cache.get('zv_slots') || '{}'), seen = JSON.parse(cache.get('zv_seen') || '{}');
+  const minT = Math.floor(Date.now() / 60e3), nowMin = minT % 1440;
   let nSlot = 0;
-  for (const id in oldSlots) { const d = (nowMin - oldSlots[id] + 1440) % 1440; if ((d <= 80 || d >= 1420) && lists.auto[id] && !chans[id]) { chans[id] = lists.auto[id]; nSlot++; } }
-  const ids = Object.keys(chans); if (!ids.length) { console.log('🔔 žádné sledované kanály'); return; }
+  const ids = Object.keys(chans).map(id => {
+    let every = 10;
+    if (!lists.manual[id]) {
+      const d = slots[id] == null ? -1 : (nowMin - slots[id] + 1440) % 1440, slot = d >= 0 && (d <= 80 || d >= 1420);
+      if (slot) nSlot++; else { if (lvl === 2 || light) return null; every = (lvl ? 6 : 4) * 60; }
+    }
+    return {id, p: seen[id] ? (minT - seen[id]) / every : 1.5 + jitter_(id)};
+  }).filter(x => x && x.p >= 0.8).sort((a, b) => b.p - a.p).slice(0, ZV_MAX).map(x => x.id);
   const f = robotFile_(folder, 'bt_new');
   if (!f) { console.log('🔔 chybí soubor s_bt_new__github-action.json – jednou otevři web s připojeným Diskem (majitelským účtem).'); return; }
   const doc = dGetAll_([f.getId()])[0] || {k: 'bt_new', v: {}}, nw = doc.v || {}, now = Date.now();
   let added = 0;
   const res = [];
-  for (let i = 0; i < ids.length && Date.now() - t0 < MAX_MS - 60e3; i += 100)
-    res.push(...UrlFetchApp.fetchAll(ids.slice(i, i + 100).map(id => ({url: 'https://www.youtube.com/feeds/videos.xml?channel_id=' + id, muteHttpExceptions: true}))));
+  try {
+    for (let i = 0; i < ids.length && Date.now() - t0 < MAX_MS - 60e3; i += 20)
+      res.push(...fetchAll_(ids.slice(i, i + 20).map(id => ({url: 'https://www.youtube.com/feeds/videos.xml?channel_id=' + id, muteHttpExceptions: true}))));
+  } catch (e) { console.log('🔔 zbytek kanálů příště:', e.message); } // co se stihlo, se i tak zpracuje a uloží
   const atom = XmlService.getNamespace('http://www.w3.org/2005/Atom'), yt = XmlService.getNamespace('yt', 'http://www.youtube.com/xml/schemas/2015');
-  const slots = Object.assign({}, oldSlots);
   res.forEach((r, i) => {
+    seen[ids[i]] = minT;
     if (r.getResponseCode() !== 200) return;
     let entries;
     try { entries = XmlService.parse(r.getContentText()).getRootElement().getChildren('entry', atom); } catch (e) { return; }
     const mins = [];
     for (const e of entries) {
       const vid = e.getChildText('videoId', yt), pub = e.getChildText('published', atom), tp = Date.parse(pub);
-      if (allDue && now - tp < 14 * 24 * H) mins.push(Math.floor(tp / 60e3) % 1440);
+      if (now - tp < 14 * 24 * H) mins.push(Math.floor(tp / 60e3) % 1440);
       if (!vid || nw[vid] || !(now - tp < 24 * H)) continue;
       nw[vid] = {cid: chans[ids[i]], pub, ch: ids[i], at: now}; added++;
     }
-    if (allDue && lists.auto[ids[i]]) { const s = slot_(mins); if (s == null) delete slots[ids[i]]; else slots[ids[i]] = s; }
+    if (lists.auto[ids[i]]) { const s = slot_(mins); if (s == null) delete slots[ids[i]]; else slots[ids[i]] = s; }
   });
-  if (allDue) cache.put('zv_slots', JSON.stringify(slots), 21600);
+  for (const id in seen) if (!chans[id]) delete seen[id];
+  for (const id in slots) if (!chans[id]) delete slots[id];
+  try { cache.putAll({zv_slots: JSON.stringify(slots), zv_seen: JSON.stringify(seen)}, 21600); } catch (e) { console.log('paměť zvonečku se neuložila:', e.message); }
   const ns = !light && usage_().used / 60e3 < BUDGET_MIN - 2 ? novinky_(nw, now, t0) : 0; added += ns;
   for (const vid in nw) if (vid[0] !== '_' && now - Date.parse(nw[vid].pub) > 4 * 24 * H) delete nw[vid];
   if (added || (nw._robot && nw._robot.at === now)) f.setContent(JSON.stringify({k: 'bt_new', v: nw, t: now}));
-  if (allDue) cache.put('zv_all', '1', (lvl ? 6 : 4) * 3600);
   const u = usage_();
-  console.log(`🔔 ${Object.keys(lists.manual).length} 📌 kanálů${allDue ? ` + ${Object.keys(lists.auto).length} sledovaných (pravidelných ${Object.keys(slots).length})` : nSlot ? ` + ${nSlot} ⏰ v jejich čase` : ''}, nových videí: ${added} (z hledání ${ns}), hledání dnes ${(nw._robot || {}).s || 0}/${NS_CAP}, trvalo ${Math.round((Date.now() - t0) / 1000)} s · za 24 h ${Math.round(u.used / 60e3)}/${BUDGET_MIN} min (zvoneček ${Math.round(u.zv / 60e3)}/${ZV_BUDGET}${light ? ' – šetří, jen 📌 a ⏰' : ''}) · ${SAVE_NAME[lvl]}`);
+  console.log(`🔔 zkontrolováno ${res.length} kanálů (celkem ${Object.keys(lists.manual).length} 📌, ${nSlot} ⏰ v jejich čase, ${Object.keys(lists.auto).length} sledovaných), nových videí: ${added} (z hledání ${ns}), hledání dnes ${(nw._robot || {}).s || 0}/${NS_CAP}, trvalo ${Math.round((Date.now() - t0) / 1000)} s · za 24 h ${Math.round(u.used / 60e3)}/${BUDGET_MIN} min (zvoneček ${Math.round(u.zv / 60e3)}/${ZV_BUDGET}${light ? ' – šetří, jen 📌 a ⏰' : ''}) · ${SAVE_NAME[lvl]}`);
 }
 // obvyklý čas vydávání kanálu (minuta dne v UTC): aspoň 3 videa za 14 dní vyšla do ±45 min od sebe, jinak null
 function slot_(mins) {
@@ -407,7 +435,9 @@ function run_(web) {
   const nowMin = Math.round(now / 60e3);
   for (let i = 0; i < chunks.length; i += 20) {
     if (Date.now() - t0 > MAX_MS - 90e3) { console.log('pojistka času – zbytek příště'); break; }
-    const part = chunks.slice(i, i + 20), res = ytAll_(part); calls += part.length;
+    const part = chunks.slice(i, i + 20); let res;
+    try { res = ytAll_(part); } catch (e) { console.log('YouTube: zbytek příště –', e.message); break; } // co se změřilo, se i tak uloží
+    calls += part.length;
     let stop = false;
     res.forEach((r, j) => {
       if (r.err) { console.log('YouTube chyba:', r.err); if (/quota|forbidden|403/i.test(r.err)) stop = true; return; }
