@@ -393,42 +393,36 @@ def hlidej_pady():
                 threading.Thread(target=vyroba_stav.smaz_zive, args=(prog,), daemon=True).start()
 
 
-# 🩺 (16/12) Ťuknout robota grafů (Google Apps Script, zveřejněný jako webová aplikace) co 15 min: když jeho spouštěče
-# stojí (Google je občas zastaví), sběr udělá webová aplikace sama a spouštěče založí znovu. Když robot i tak stojí
-# přes 3 h (třeba mu Google zrušil povolení), pípne mobil (nejvýš 1× za 12 h).
-ROBOT_URL = ""
-ROBOT_S = 15 * 60
-_ROBOT = {"ok": time.time(), "pipnuto": 0.0}
+# 🩺 (25/12 „furt se ten bot zastavuje… oprav to jednou navždy“) SBĚRAČ GRAFŮ NA PC (sberac_pc.py): běží jako vlastní
+# program, tady se jen hlídá, že žije – po startu PC se spustí, po pádu znovu, a když se zasekne (přes 40 min žádný tep),
+# ukončí se a spustí nový. (Dřív se tu jen „ťukalo“ na robota na Googlu, ale jeho adresa nebyla nikdy vyplněná.)
+SBERAC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sberac_pc.py")
+SBERAC_STAV = r"S:\EDIT\_cache\sberac_stav.json"
+SBERAC_S = 3 * 60
 
 
-def tukni_robota():
-    import urllib.error
-    import urllib.request
-    if not ROBOT_URL:
-        return
-    st = None
+def hlidej_sberac():
+    import subprocess
     try:
-        for ctx in vyroba_stav._ssl_kontexty():
+        kernel32.OpenMutexW.restype = ctypes.c_void_p
+        m = kernel32.OpenMutexW(0x00100000, False, "BrawlTrendySberacGrafu")  # SYNCHRONIZE – existuje jen, když sběrač běží
+        if m:
+            kernel32.CloseHandle(ctypes.c_void_p(m))
             try:
-                req = urllib.request.Request(ROBOT_URL + "?a=tick", headers={"User-Agent": "BrawlTrendy-PC"})
-                st = json.loads(urllib.request.urlopen(req, timeout=400, context=ctx).read().decode("utf-8", "replace"))
-                break
-            except urllib.error.HTTPError:
-                break  # odpověděl, ale chybou (ne certifikát) – další pokus nic nezmění
-            except ValueError:
-                break  # nevrátil JSON (stránka s chybou / přihlášením)
+                with open(SBERAC_STAV, encoding="utf-8") as f:
+                    st = json.load(f)
             except Exception:  # noqa: BLE001
-                continue
-        ted = time.time()
-        if st and st.get("now"):
-            _ROBOT["ok"] = ted
-        sber = (st or {}).get("sber") or 0
-        stoji = ted - _ROBOT["ok"] if not st else ted - sber / 1000
-        if stoji > 3 * 3600 and ted - _ROBOT["pipnuto"] > 12 * 3600:
-            _ROBOT["pipnuto"] = ted
-            vyroba_stav.upozorni("🤖 Robot grafů stojí", f"Grafy se nesbírají už {int(stoji // 3600)} h. Otevři Apps Script „Brawl Trendy robot“ → funkce nastavit → ▶ Spustit a povol přístup.")
+                return
+            if time.time() - (st.get("t") or 0) / 1000 < 40 * 60 or not st.get("pid"):
+                return
+            print("sběrač se zasekl – restartuju, pid", st["pid"])
+            subprocess.run(["taskkill", "/F", "/PID", str(int(st["pid"])), "/FI", "IMAGENAME eq python*"],
+                           capture_output=True, timeout=20, creationflags=0x08000000)
+            time.sleep(2)
+        subprocess.Popen([sys.executable, SBERAC, "--smycka"], cwd=os.path.dirname(SBERAC), close_fds=True,
+                         creationflags=0x08000000 | 0x00000040 | 0x00000200)  # bez okna, IDLE priorita, vlastní skupina
     except Exception as e:  # noqa: BLE001
-        print("robot:", e)
+        print("sběrač:", e)
 
 
 def _statistiky():
@@ -472,7 +466,7 @@ def main():
     dyt, dyt_kontrola = None, 0.0
     stat_kontrola = 0.0
     zisk_kontrola = time.time() - ZISK_S + 120  # 💵 příjmy poprvé 2 min po startu
-    robot_kontrola = time.time() - ROBOT_S + 60  # 🩺 robot grafů poprvé minutu po startu
+    sberac_kontrola = time.time() - SBERAC_S + 60  # 🩺 sběrač grafů poprvé minutu po startu
     render, pady_kontrola = Render(), 0.0
     snimek_kontrola = time.time() - SNIMEK_S + 30  # první snímek 30 s po startu
     # soubor pro ID nejnovějšího videa (zapisuje ho web po propojení YouTube jen pro čtení) musí založit tenhle počítač –
@@ -527,9 +521,9 @@ def main():
             if now - pady_kontrola >= 60:
                 pady_kontrola = now
                 hlidej_pady()
-            if now - robot_kontrola >= ROBOT_S:
-                robot_kontrola = now
-                threading.Thread(target=tukni_robota, daemon=True).start()
+            if now - sberac_kontrola >= SBERAC_S:
+                sberac_kontrola = now
+                threading.Thread(target=hlidej_sberac, daemon=True).start()
         except Exception as e:  # noqa: BLE001
             print("chyba:", e)
         time.sleep(KROK_S)
