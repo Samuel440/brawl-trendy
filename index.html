@@ -710,6 +710,13 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .hubtag{background:color-mix(in srgb,#b03cff 22%,transparent);border-color:#b03cff;color:var(--text)}
 .hubsrc{gap:8px;align-items:center;margin-bottom:10px}
 .hubsrc button{font-size:12px;padding:3px 10px}
+/* 🐦👽 (25/12) posty hráčů z X a Redditu */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:12px}
+.postcard .title{-webkit-line-clamp:7;font-size:14px;line-height:1.38;overflow-wrap:anywhere}
+.postcard.post-x{border-left:3px solid #4fa3ff}
+.postcard.post-reddit{border-left:3px solid #ff5a1f}
+.postsn{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.hubh{font-size:16px;margin:14px 0 8px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 /* 📺 (1/12) žebříček YouTube kanálů státu */
 .kanh{font-size:18px;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .kanlist{display:flex;flex-direction:column;gap:6px}
@@ -1253,8 +1260,8 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Velká data (videa, kanály, archiv, ⭐, nápady, překlady…) jsou v IndexedDB – unese stovky MB, ne jen 5 MB jako localStorage.
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
-const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-25.225';
+const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$|posty$)/;
+const APP_VERSION = '2026-12-25.226';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -1320,7 +1327,7 @@ const S = {
     || (() => { try { return sessionStorage.getItem('bt_period_s'); } catch { return null; } })() || 'cal',
   sort: ls('bt_sort', 'views'),
   kanSort: ls('bt_kanSort', 'v30'), // 📺 YouTube kanály: řazení žebříčku
-  hubSort: ls('bt_hubSort', 'new'), hubDays: ls('bt_hubDays', '7'), hubCat: '*', hubTopic: '', // 🧪 Bugy & leaky
+  hubSort: ls('bt_hubSort', 'new'), hubDays: ls('bt_hubDays', '7'), hubCat: '*', hubTopic: '', hubSrc: 'all', hubRest: false, // 🧪 Bugy & leaky
   type: ls('bt_type', 'all'),
   strict: ls('bt_strict', true),
   auto: ls('bt_auto', true),
@@ -1773,7 +1780,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) robo
 async function prepareRobotFiles() {
   const have = new Set((await dList(`'${DRIVE.folder}' in parents and name contains '__${ROBOT}' and trashed=false`)).map(f => f.name));
   // + s_bt_new__… pro 🔔 zvoneček (nová videa 📌 kanálů, která robot najde v RSS)
-  for (const k of [...Array.from({length:16}, (_, i) => 'bt_h_' + i.toString(16)), 'bt_new']) {
+  for (const k of [...Array.from({length:16}, (_, i) => 'bt_h_' + i.toString(16)), 'bt_new', 'bt_qs', 'bt_posty']) {
     const name = `s_${k}__${ROBOT}.json`;
     if (!have.has(name)) await dUpload(name, DRIVE.folder, new Blob([JSON.stringify({k, v:{}, t:0})], {type:'application/json'}));
   }
@@ -2010,6 +2017,7 @@ function syncPri(k) {
   if (/^bt_cal/.test(k)) return 1;
   if ((TIME_PERIODS.includes(S.period) && k === ckey(S.country, S.period)) || (S.period === 'arch' && k === akey(S.country))) return 2;
   if (S.period === 'kan' && k.startsWith(`bt_c_${S.country}_`)) return 2.5; // 📺 kanály státu se počítají ze všech jeho období
+  if (S.period === 'hub' && (k === 'bt_posty' || k === 'bt_hub')) return 2;
   if (/^bt_(drop|star|mixsaved|folds|block|new|busy|qs|disc|autoAt|trash|qtr)/.test(k) || k === `bt_ch_${S.country}`) return 3;
   if (k.startsWith(`bt_c_${S.country}_`)) return 4;
   if (k === akey(S.country)) return 5;
@@ -3057,6 +3065,9 @@ function mergeKey0(k, mine, theirs) {
   }
   // 🔔 nová videa: sjednotit; info robota (_robot) platí to novější – jinak by ho stará kopie z PC přebila
   if (k === 'bt_new') { const out = {...theirs, ...mine}; if (theirs._robot && (!mine._robot || (theirs._robot.at || 0) > (mine._robot.at || 0))) out._robot = theirs._robot; return pruneNew(out); }
+  // 🐦👽 posty hráčů od robota / PC: sjednotit, starší 8 dnů pryč
+  if (k === 'bt_posty') { const out = {...theirs, ...mine}, lim = Date.now() - 8 * 864e5; if ((theirs._robot?.at || 0) > (mine._robot?.at || 0)) out._robot = theirs._robot;
+    for (const id of Object.keys(out)) if (id[0] !== '_' && !(out[id]?.pub > lim)) delete out[id]; return out; }
   if (k === 'bt_tomb') { const out = {...theirs}; for (const [x, t] of Object.entries(mine)) out[x] = Math.max(out[x] || 0, t); return out; }
   if (/^bt_log/.test(k)) { const seen = new Set(mine.map(e => e.t + e.x)); return [...mine, ...theirs.filter(e => !seen.has(e.t + e.x))].sort((a, b) => b.t - a.t).slice(0, 5000); }
   // 🧪 nalezené leaky/bugy: sjednotit podle videa (víc zhlédnutí = novější čísla), čas posledního hledání ten pozdější
@@ -6623,7 +6634,9 @@ function protect(t) {
 const unprotect = (t, terms) => t.replace(/\{\s*(\d+)\s*\}/g, (m, i) => terms[+i] ?? m);
 async function translate(texts, sl = 'auto') {
   const need = [...new Set(texts.filter(t => !(t in TR)))];
-  for (const part of chunks(need, 15)) {
+  const davky = []; let dl = 0; // nejvýš 15 názvů a ~4 000 znaků adresy v jednom dotazu (posty z X jsou dlouhé)
+  for (const x of need) { const d = encodeURIComponent(x).length; if (!davky.length || davky[davky.length - 1].length >= 15 || dl + d > 4000) { davky.push([]); dl = 0; } davky[davky.length - 1].push(x); dl += d; }
+  for (const part of davky) {
     const prot = part.map(protect);
     // víc názvů v jednom dotazu (oddělené řádkem); když se řádky nesejdou, přeložíme po jednom
     let out = (await trOne(prot.map(p => p.text).join('\n'), sl)).split('\n');
@@ -6792,7 +6805,7 @@ function renderHeader() {
     $('#controls').innerHTML = sortSel + common + '<span>Archiv je jen z uložených dat – nic nestahuje a kvótu nebere.</span>';
   } else if (S.period === 'hub') {
     $('#controls').innerHTML = `<label>Za <select data-set="hubDays">${opt('1', S.hubDays, '24 h')}${opt('3', S.hubDays, '3 dny')}${opt('7', S.hubDays, 'týden')}${opt('30', S.hubDays, '30 dní')}</select></label>
-      <label>Řadit <select data-set="hubSort">${opt('new', S.hubSort, '🕐 Nejnovější')}${opt('vph', S.hubSort, '🚀 Nejrychleji roste')}${opt('views', S.hubSort, '👁 Nejvíc zhlédnutí')}</select></label>` + common + '<span>Všechny státy · videa i shorts z YouTube (TikTokeři je sem nahrávají taky).</span>';
+      <label>Řadit <select data-set="hubSort">${opt('new', S.hubSort, '🕐 Nejnovější')}${opt('vph', S.hubSort, '🚀 Nejrychleji roste')}${opt('views', S.hubSort, '👁 Nejvíc zhlédnutí')}</select></label>` + common + '<span>Všechny státy · videa i shorts z YouTube + posty hráčů z X (Twitteru) a Redditu.</span>';
   } else if (S.period === 'kan') {
     const ks = S.kanSort || 'v30';
     $('#controls').innerHTML = `<label>Řadit <select data-set="kanSort">${opt('v30', ks, '🏆 Zhlédnutí za měsíc')}${opt('typ', ks, '🎯 Typické video')}${opt('best', ks, '💥 Největší hit za 30 dní')}${opt('subs', ks, '👥 Odběratelé')}${opt('n30', ks, '📤 Nejvíc videí za 30 dní')}${opt('new', ks, '🕐 Naposledy vydal')}</select></label>` + common + '<span>Jen z uložených dat – kvótu nebere. Klik na kanál = statistiky.</span>';
@@ -7627,6 +7640,8 @@ function renderChannels() {
 // ze 100). Video se samo zařadí do kategorie podle názvu (víc jazyků) a k tématu sezóny (slova sezóny / brawler).
 const HUB_CATS = [
   ['leak', '🔮 Leaky', /leak|sneak ?peek|утечк|слив|filtrad|vazad|vazou|durchgesickert|fuite|sızıntı|リーク|유출|spoiler|brawl ?talk|первый взгляд|únik|uniklo|uniknut/i],
+  // (25/12 „nebudou mít v názvu secret, ale prostě to bude hustá věc“) někdo si něčeho všiml / něco našel
+  ['find', '👀 Nálezy', /\b(found|noticed?|spotted|discover(ed|y)|hid(den|ing)|hints?|teas(er|ed|ing)|theor(y|ies)|myster(y|ious)|clues?|puzzle|qr ?codes?|lore|foreshadow\w*|unreleased|scrapped|did (you|anyone) (know|see|notice)|look closely|anyone else|early designs?|alternate designs?|lawsuit)\b|trovat[oi]|scopert|nascost|indizi|teoria|mistero|entdeckt|versteckt|hinweis|theorie|rätsel|découver|caché|théorie|mystère|encontr(é|ad|ei|aron|aram)|descubr|descobr|ocult|escondid|\bpistas?\b|misteri|mistéri|znala|odkry|ukryt|zagadk|наш[её]л|нашли|спрятан|скрыт|нам[её]к|теори|тайн|загадк|пасхалк|buldu[mk]?\b|gizli|gizem|発見|隠し|謎|考察|伏線|小ネタ|발견|숨겨|떡밥|이스터|našel|našl[ai]|objevil|skryt|záhad|teori[ei]/i],
   ['bug', '🐞 Bugy', /\bbug|glitch|баг|глитч|exploit|błąd|fehler|\berror|broken|kaputt|버그|バグ|rozbit|bugovan|\bchyb[ay]\b/i],
   ['secret', '🤫 Secrety', /secret|segret|geheim|secreto|segredo|sekret|секрет|gizli|秘密|비밀|easter ?egg|hidden|nascost|versteck|cach[ée]|oculto|escondid|ukryt|скрыт|tajn|tajemstv/i],
   ['tactic', '🧠 Taktiky', /\btips?\b|tricks?\b|tactic|strateg|guide|how to|best build|counter|trucch|consigl|tipp|astuce|truco|dica|porad|совет|фишк|taktik|ipucu|攻略|コツ|팁|공략|tutorial|návod|\btrik|\brady?\b|jak (vyhr|dostat|získat|porazit)/i],
@@ -7657,8 +7672,72 @@ async function hubSearch(force) {
   } catch (e) { status(e.message, true); return 0; }
   finally { HUB_BUSY = false; }
 }
+// ---------- 🐦👽 (25/12 „přidej do bugy a leaky i TWITTER a REDDIT“) posty hráčů ----------
+// Reddit v listopadu 2026 zrušil RSS i volné čtení a X dává posty jen za peníze → robot (a PC v záloze) je každou hodinu
+// bere z veřejných kanálů Googlu: X z Google Zpráv, Reddit z Upozornění Google. Ukládají se do bt_posty.
+// „Hustá věc“ nemusí mít v textu „secret“: boduje se i nález (👀) a slova, o kterých se za poslední 2 dny NAJEDNOU
+// točí a píše víc než předtím (puzzle, hammer…). Kresby fanoušků, soutěže, prodej, esport a 18+ se neukazují.
+const POST_SRC = {x:['🐦', 'X (Twitter)', 'https://x.com/search?q=%22brawl%20stars%22%20(found%20OR%20hidden%20OR%20secret%20OR%20bug%20OR%20leak)&f=live'],
+  reddit:['👽', 'Reddit', 'https://www.reddit.com/r/Brawlstars/new/']};
+const POST_NOISE = /fan ?art|#\w*art(s|ist)?\b|\bart (trade|request|dump)|commission|\bcomms?\b|\bwip\b|my (art ?)?style|\bdrawing|\bsketch|cosplay|give ?away|how to enter|retweet|roster|\bf\/a\b|free agent|\banalyst|\bcaster\b|\bcoach\b|win ?trad|boosting|secret level|black market|for sale|end of year sale|great offers|% ?(off|descuento)|twitch|subs\b|matcherino|e-?sports|qualifier|\bBSC ?\d|dibuj|comisi[oó]n|desenho|イラスト|рисун|팬아트/i;
+const POST_18 = /fetish|nsfw|\br ?34\b|rule ?34|hentai|\bporn|onlyfans|🔞|\bsex|impregnat|\bnudes?\b|lewd|18\+/i;
+// hlášení chyby bez slova „bug“: zmizelé gemy, účet, pády hry… (jen posty hráčů, v názvech videí to nic neznamená)
+const POST_BUG = /\b(disappear(ed|ing)?|vanished|crash(es|ed|ing)?|not working|(doesn|didn)['’]?t work|stuck (on|in|at)|can['’]?t (log ?in|open|play|claim|connect)|keeps? (kicking|freezing|crashing|disconnecting)|los(t|ing) (my |all |over |\d+\+? ?)+(gems?|account|progress|skins?|brawlers?|trophies)|\d+\+? gems (but|and now)|gems? (are|is|were|was)? ?(gone|missing))\b|вылета|пропал[аи]?\b|desapareci|spari(to|ti|te)|verschwunden|disparu/i;
+const POST_WAU = /👀|🤯|🚨|‼|😱|⚠|\?!|breaking|just filed|wait[ ,.!]|\bomg\b/i;
+// svátky a obyčejná slova, která v názvech taky vyskočí, ale nic neznamenají
+const HUB_SVATKY = /^(christmas|xmas|merry|santa|joyeux|noel|natale?|buon\w*|navidad\w*|feliz|weihnacht\w*|frohe|vanoc\w*|natal\w*|holidays?|рожд\w*|новым|годом|подар\w*|регал\w*|gifts?|presente?s?|regal\w*|brawlid\w*|브롤리데이|크리스마스|クリスマス|year|tutti|might|через|exclusiv\w*|turkce|unboxing|anima[ct]\w*|parceria|everyone|good|full|final\w*|these|things|only|edition|bolum|calendar|avvento|advent\w*|открытие|matcherino|shortsfeed|mini|supercell|brawlers?|today|https?|anyone|someone|something|anything|everything|nothing|mak(e|es|ing)|made|much|many|more|most|than|then|them|they|their|there|here|where|which|while|when|will|would|could|should|because|before|after|again|always|never|ever|even|still|just|also|only|really|very|some|such|other|another|same|been|being|were|does|doing|done|going|gonna|want|wants|need|needs|know|think|look|looks|says?|said|take|give|come|back|over|into|about|around|through|soon|tomorrow|yesterday|tonight|time|times|week|month|years?|life|people|friends?|community|special|return\w*|happy|love|hope|thanks?|please|great|nice|cool|better|little|every|each|both|first|last|next|long|right|left|down)$/;
+let BURSTM = null, POST_PULL = 0;
+// slova, která za posledních 48 h vyskočila: v názvech videí je má najednou víc kanálů než v 5 dnech předtím (≥ 5 kanálů a 3×),
+// nebo je zatím točí jen pár kanálů, ale píšou o nich i hráči (≥ 3 posty). Z postů samotných ne – to by „hořelo“ každé běžné slovo.
+function hubBurst(posty) {
+  if (BURSTM && BURSTM.n === posty.length && Date.now() - BURSTM.at < 5 * 60e3) return BURSTM.m;
+  const now = Date.now(), nove = new Map(), stare = new Map(), psalo = new Map(), m = new Map();
+  const add = (kam, text, kdo) => { for (const w of new Set(words(text))) { if (w.length < 4 || /^\d+$/.test(w) || STOP.has(w) || GENERIC.has(w) || HUB_SVATKY.test(w)) continue; (kam.get(w) || kam.set(w, new Set()).get(w)).add(kdo); } };
+  for (const {x} of allVideos().values()) { const h = (now - new Date(x.pub)) / 3600e3; if (h < 168) add(h < 48 ? nove : stare, x.t, x.chId || x.ch || x.id); }
+  for (const p of posty) if (now - p.pub < 48 * 3600e3) add(psalo, p.t + ' ' + p.sn, p.id);
+  for (const [w, s] of nove) {
+    const kolikrat = (s.size / 2) / (((stare.get(w)?.size || 0) + 1) / 5), lidi = psalo.get(w)?.size || 0;
+    if (s.size >= 5 ? kolikrat >= 3 : kolikrat >= 2.5 && lidi >= 3) m.set(w, s.size + lidi);
+  }
+  BURSTM = {at:now, n:posty.length, m}; return m;
+}
+function hubPosts(win) {
+  const now = Date.now(), db = lsMemo('bt_posty', {}) || {}, uz = new Set(), out = [];
+  for (const [id, e] of Object.entries(db)) {
+    if (id[0] === '_' || !e?.t || !POST_SRC[e.z] || !(now - e.pub < win) || !/^[\w:-]+$/.test(id)) continue;
+    const t = String(e.t).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(), klic = e.z + norm(t).replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 60);
+    if (t.length < 8 || uz.has(klic) || POST_18.test(t + ' ' + (e.sn || ''))) continue; // stejný text sdílený víckrát jen jednou
+    uz.add(klic);
+    out.push({id, z:e.z, t, sn:e.sn || '', pub:e.pub, u:e.z === 'reddit' ? `https://www.reddit.com/r/${id.slice(2).replace(':', '/comments/')}/` : `https://news.google.com/rss/articles/${id}?oc=5`});
+  }
+  const burst = hubBurst(out);
+  for (const p of out) {
+    const vse = p.t + ' ' + p.sn, ws = new Set(words(vse));
+    p.brawlers = BRAWLER_RX.filter(b => b[1].test(vse)).map(b => b[0]);
+    p._cats = hubCats(p); if (p.sn) for (const c of HUB_CATS) if (!p._cats.includes(c[0]) && c[2].test(p.sn)) p._cats.push(c[0]);
+    if (!p._cats.includes('bug') && POST_BUG.test(vse)) p._cats.push('bug');
+    p._burst = [...burst].filter(([w]) => ws.has(w)).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const jeBrawl = p.z === 'reddit' || BRAWL_RX.test(vse) || p._burst.length > 0;
+    p.noise = !jeBrawl || POST_NOISE.test(vse) || otherGame({t:vse});
+    const silne = ['leak', 'bug', 'secret', 'find'].filter(c => p._cats.includes(c)).length, slabe = p._cats.length - silne;
+    p.score = Math.min(silne, 2) * 3 + Math.min(slabe, 2) + p._burst.length * 2 + (POST_WAU.test(vse) ? 1 : 0) + (p.t.length > 60 ? 1 : 0) + (now - p.pub < 12 * 3600e3 ? 1 : 0) - (p.t[0] === '@' ? 2 : 0);
+    p.zaj = silne > 0 || (p._burst.length > 0 && p.score >= 4); // zajímavý: nález / leak / bug / secret, nebo o tom teď najednou všichni mluví
+  }
+  return out;
+}
+function postCard(p) {
+  const s = POST_SRC[p.z], b = p._burst.map(([w, q]) => `<span class="tag hot" title="Za poslední 2 dny o tom najednou píše a točí ${q} lidí">🔥 ${esc(w)} · ${q}×</span>`).join('');
+  return `<article class="card postcard post-${p.z}"><div class="body">
+    <div class="tags"><span class="tag blue">${s[0]} ${s[1]}</span>${HUB_CATS.filter(c => p._cats.includes(c[0])).map(c => `<span class="tag hubtag">${c[1]}</span>`).join('')}${b}</div>
+    <a class="title" href="${esc(p.u)}" target="_blank" rel="noopener noreferrer" title="Otevřít post" data-orig="${esc(p.t)}" data-lang="auto">${esc(S.trAuto && TR[p.t] ? TR[p.t] : p.t)}</a>
+    ${p.sn ? `<div class="ch postsn">${esc(p.sn)}</div>` : ''}
+    <div class="ch">🕐 ${ago((Date.now() - p.pub) / 3600e3)}</div>
+    <div class="actions"><button data-tr>🌐 ${S.trAuto && TR[p.t] ? 'Originál' : 'Přeložit'}</button><button data-copy>📋 Kopírovat</button><a href="${esc(p.u)}" target="_blank" rel="noopener noreferrer">Otevřít ↗</a></div></div></article>`;
+}
 let HUB_LIM = 60;
 function renderHub() {
+  // 🐦👽 nové posty z Disku (robot je zapisuje každou hodinu) – nejvýš jednou za 10 min
+  if (REMOTE === DRIVE_BACKEND && Date.now() - POST_PULL > 10 * 60e3) { POST_PULL = Date.now(); pullKeys(['bt_posty']).then(ch => { if (ch && S.period === 'hub') calmRerender(); }).catch(() => {}); }
   const now = Date.now(), win = (+S.hubDays || 7) * 864e5, by = new Map();
   // všechno, co stránka zná ze všech států (jen Brawl, ne zablokované), + nalezené leaky/bugy
   for (const e of allVideos().values()) if (now - new Date(e.x.pub) < win) by.set(e.x.id, {x:e.x, c:e.c});
@@ -7681,18 +7760,34 @@ function renderHub() {
   cand = cand.filter(([k, q]) => k.includes(' ') || !cand.some(([k2, q2]) => k2.includes(' ') && k2.split(' ').includes(k) && q2 >= q * .8));
   const topTopics = cand.slice(0, 12);
   const inTopic = it => !S.hubTopic || (S.hubTopic.startsWith('🦸 ') ? it.brawlers.includes(S.hubTopic.slice(3)) : (' ' + words(it.t).join(' ') + ' ').includes(' ' + S.hubTopic + ' '));
-  const cnt = k => all.filter(it => inTopic(it) && (k === '*' || it._cats.includes(k))).length;
+  // 🐦👽 posty: podle zdroje, kategorie a tématu; zajímavé viz p.zaj
+  const posty = hubPosts(win), vTem = p => inTopic({t:p.t + ' ' + p.sn, brawlers:p.brawlers}), dobre = posty.filter(p => !p.noise && vTem(p));
+  const zeZdroje = p => S.hubSrc === 'all' || S.hubSrc === p.z, sVid = S.hubSrc === 'all' || S.hubSrc === 'yt', sPosty = S.hubSrc !== 'yt';
+  const vKat = (p, k = S.hubCat) => k === '*' ? p.zaj : p._cats.includes(k);
+  const cnt = k => (sVid ? all.filter(it => inTopic(it) && (k === '*' || it._cats.includes(k))).length : 0) + (sPosty ? dobre.filter(p => zeZdroje(p) && vKat(p, k)).length : 0);
+  const naZobr = dobre.filter(p => zeZdroje(p) && vKat(p)).sort((a, b) => S.hubSort === 'new' && S.hubSrc !== 'all' ? b.pub - a.pub : b.score - a.score || b.pub - a.pub);
+  const zbytek = S.hubSrc === 'all' || S.hubCat !== '*' ? [] : dobre.filter(p => p.z === S.hubSrc && !p.zaj).sort((a, b) => b.pub - a.pub);
   let list = all.filter(it => inTopic(it) && (S.hubCat === '*' || it._cats.includes(S.hubCat)));
   const sorts = {new:(a, b) => new Date(b.pub) - new Date(a.pub), vph:(a, b) => b.vph - a.vph, views:(a, b) => b.views - a.views};
   list.sort(sorts[S.hubSort] || sorts.new);
   const h = ls('bt_hub', {}), lastS = h.searchTs ? ago((now - h.searchTs) / 3600e3) : 'zatím nikdy';
   const chip = (attr, v, cur, label, q) => `<button ${attr}="${esc(v)}" class="hubchip${cur === v ? ' on' : ''}">${label}${q != null ? ` <span class="ch">${q}</span>` : ''}</button>`;
+  const rb = lsMemo('bt_posty', {})?._robot, kolik = q => q === 1 ? 'post' : q > 1 && q < 5 ? 'posty' : 'postů';
+  const zive = z => `<a href="${POST_SRC[z][2]}" target="_blank" rel="noopener noreferrer">${POST_SRC[z][0]} ${POST_SRC[z][1]} živě ↗</a>`;
+  const postyHtml = !sPosty ? '' : S.hubSrc === 'all'
+    ? (naZobr.length ? `<h3 class="hubh">🐦👽 Od hráčů <span class="ch">nejzajímavější posty z X a Redditu</span></h3><div class="pgrid">${naZobr.slice(0, 8).map(postCard).join('')}</div>
+      <div class="row">${Object.keys(POST_SRC).map(z => { const q = naZobr.filter(p => p.z === z).length; return q ? `<button data-hubsrc="${z}">${POST_SRC[z][0]} Všechny z ${z === 'x' ? 'X' : 'Redditu'} (${q})</button>` : ''; }).join('')}</div><h3 class="hubh">📺 Videa</h3>` : '')
+    : (naZobr.length ? `<div class="pgrid">${naZobr.slice(0, HUB_LIM).map(postCard).join('')}</div>${naZobr.length > HUB_LIM ? `<div class="row"><button data-hubmore>Ukázat další (${naZobr.length - HUB_LIM})</button></div>` : ''}`
+        : `<div class="empty">${S.hubSrc === 'reddit' && !posty.some(p => p.z === 'reddit') ? 'Z Redditu tu zatím nic není. ' : 'Nic zajímavého – zkus delší dobu nebo jinou kategorii. '}${zive(S.hubSrc)}</div>`)
+      + (zbytek.length ? (S.hubRest ? `<h3 class="hubh">Ostatní posty <span class="ch">bez zjevného nálezu</span></h3><div class="pgrid">${zbytek.slice(0, 90).map(postCard).join('')}</div>` : `<div class="row"><button data-hubrest>Ukázat i ostatní posty (${zbytek.length})</button></div>`) : '');
   const catOf = it => HUB_CATS.filter(c => it._cats.includes(c[0])).map(c => `<span class="tag hubtag">${c[1]}</span>`).join('');
-  $('#main').innerHTML = `<h2 class="kanh">🧪 Bugy, leaky, taktiky & secrety <span class="ch">všechny státy · ${list.length} videí za ${S.hubDays === '1' ? '24 h' : S.hubDays === '3' ? '3 dny' : S.hubDays === '30' ? '30 dní' : 'týden'}</span></h2>
+  $('#main').innerHTML = `<h2 class="kanh">🧪 Bugy, leaky, taktiky & secrety <span class="ch">všechny státy · ${sVid ? list.length + ' videí' : ''}${sVid && sPosty ? ' a ' : ''}${sPosty ? `${naZobr.length} ${kolik(naZobr.length)}` : ''} za ${S.hubDays === '1' ? '24 h' : S.hubDays === '3' ? '3 dny' : S.hubDays === '30' ? '30 dní' : 'týden'}</span></h2>
+    <div class="row hubchips">${chip('data-hubsrc', 'all', S.hubSrc, 'Všechno')}${chip('data-hubsrc', 'yt', S.hubSrc, '📺 YouTube', all.filter(inTopic).length)}${Object.keys(POST_SRC).map(z => chip('data-hubsrc', z, S.hubSrc, POST_SRC[z].slice(0, 2).join(' '), dobre.filter(p => p.z === z && p.zaj).length)).join('')}</div>
     <div class="row hubchips">${chip('data-hubcat', '*', S.hubCat, 'Vše', cnt('*'))}${HUB_CATS.map(c => chip('data-hubcat', c[0], S.hubCat, c[1], cnt(c[0]))).join('')}</div>
     ${topTopics.length ? `<div class="row hubchips hubtopics"><span class="ch">🗂️ Témata sezóny:</span>${chip('data-hubtopic', '', S.hubTopic, 'Všechna')}${topTopics.map(([w, q]) => chip('data-hubtopic', w, S.hubTopic, esc(w), q)).join('')}</div>` : ''}
-    <div class="row ch hubsrc">🔎 Cílené hledání leaků a bugů: ${lastS}${S.key ? ` · <button data-hubsearch ${HUB_BUSY ? 'disabled' : ''} title="2 hledání ze 100 denních">${HUB_BUSY ? '⏳ Hledám…' : '🔎 Hledat teď'}</button>` : ''}</div>
-    ${list.length ? `<div class="grid">${list.slice(0, HUB_LIM).map((it, i) => card(it, i, true).replace('<div class="tags">', `<div class="tags">${catOf(it)}`)).join('')}</div>${list.length > HUB_LIM ? `<div class="row"><button data-hubmore>Ukázat další (${list.length - HUB_LIM})</button></div>` : ''}`
+    <div class="row ch hubsrc">🔎 Cílené hledání leaků a bugů: ${lastS}${S.key ? ` · <button data-hubsearch ${HUB_BUSY ? 'disabled' : ''} title="2 hledání ze 100 denních">${HUB_BUSY ? '⏳ Hledám…' : '🔎 Hledat teď'}</button>` : ''} · 🐦 Posty: ${rb?.at ? ago((now - rb.at) / 3600e3) : 'robot je teprve stáhne'} (samy každou hodinu) · ${zive('x')} · ${zive('reddit')}</div>
+    ${postyHtml}
+    ${!sVid ? '' : list.length ? `<div class="grid">${list.slice(0, HUB_LIM).map((it, i) => card(it, i, true).replace('<div class="tags">', `<div class="tags">${catOf(it)}`)).join('')}</div>${list.length > HUB_LIM ? `<div class="row"><button data-hubmore>Ukázat další (${list.length - HUB_LIM})</button></div>` : ''}`
       : '<div class="empty">Nic – zkus delší dobu, jinou kategorii, nebo 🔎 Hledat teď.</div>'}`;
   autoTranslate?.();
   // 2× denně samo cílené hledání (jen s klíčem a když zbývají hledání)
@@ -7701,9 +7796,11 @@ function renderHub() {
     hubSearch().then(n => { if (n && S.period === 'hub') renderHub(); });
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest?.('[data-hubcat], [data-hubtopic], [data-hubsearch], [data-hubmore]'); if (!b) return;
+  const b = e.target.closest?.('[data-hubcat], [data-hubtopic], [data-hubsearch], [data-hubmore], [data-hubsrc], [data-hubrest]'); if (!b) return;
   if (b.dataset.hubcat != null) { S.hubCat = b.dataset.hubcat; HUB_LIM = 60; }
   else if (b.dataset.hubtopic != null) { S.hubTopic = b.dataset.hubtopic; HUB_LIM = 60; }
+  else if (b.dataset.hubsrc != null) { S.hubSrc = b.dataset.hubsrc; S.hubRest = false; HUB_LIM = 60; }
+  else if (b.hasAttribute('data-hubrest')) S.hubRest = true;
   else if (b.hasAttribute('data-hubmore')) HUB_LIM += 60;
   else if (b.hasAttribute('data-hubsearch')) { hubSearch(true).then(n => { status(`🧪 Nalezeno ${n} nových videí.`); if (S.period === 'hub') renderHub(); }); }
   renderHub();
@@ -8872,7 +8969,7 @@ function reloadMemory() {
   TERMS = null;
 }
 // data, jejichž změna na stránce nic viditelného nemění (počítadla, protokol, značky robota…) → nepřekreslovat
-const QUIET_KEYS = /^bt_(qs|busy|log(_g_[a-z0-9_]+)?|tomb|new|autoAt|aicache|qtr|trash)$/;
+const QUIET_KEYS = /^bt_(qs|posty|busy|log(_g_[a-z0-9_]+)?|tomb|new|autoAt|aicache|qtr|trash)$/;
 let INGEST_ONCE = false;
 async function pullShared() {
   // (data mohla přijít i „mimochodem“ při nahrávání – i tehdy překreslit, jinak zůstalo třeba poloviční šedé pásmo)
