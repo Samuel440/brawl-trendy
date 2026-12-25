@@ -1254,7 +1254,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-17.222';
+const APP_VERSION = '2026-12-25.223';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -1803,6 +1803,8 @@ const DRIVE_BACKEND = {
     let meta = DRIVE.meta;
     if (!meta) { try { meta = JSON.parse(localStorage.getItem('bt_dmeta')) || {}; } catch { meta = {}; } if (meta._f !== DRIVE.folder) meta = {_f:DRIVE.folder}; DRIVE.meta = meta; }
     // úklid zapomenutých souborů jen u úplného seznamu
+    // 🤖 (25/12) kdy naposledy psal grafy KTERÝKOLI sběrač: robot na Googlu, PC (sberac_pc.py) nebo GitHub (hist.py)
+    if (!only) DRIVE.sberAt = Math.max(0, ...files.filter(f => /^s_bt_h_[0-9a-f]__(github-action(-hot)?|pc)\.json$/.test(f.name)).map(f => Date.parse(f.modifiedTime) || 0));
     if (!only) { const ids = new Set(files.map(f => f.id)); for (const id of Object.keys(meta)) if (id !== '_f' && !ids.has(id)) delete meta[id]; }
     const suffix = `__${fileEmail()}.json`, byKey = {};
     if (!only) DRIVE.mine = {};
@@ -6721,10 +6723,10 @@ function renderHeader() {
   // 🤖 robot (Apps Script) přes 70 min nic nezapsal → grafy a nová videa se bez otevřené stránky nesbírají.
   // Google ho při přetažení denního limitu tiše zastaví a sám se neobnoví → hned to ukázat (jen majiteli)
   // (16/12) stav přímo od robota (webová aplikace – RBT.st.sber = kdy naposledy sbíral grafy); bez něj podle zvonečku
-  const rs = RBT.st, rb = rs ? rs.sber : lsMemo('bt_new', {})?._robot?.at; // (bez znovu-rozbalování 4 MB při každém vykreslení hlavičky)
-  if (isOwner() && (rs || REMOTE === DRIVE_BACKEND && SYNC.ok) && rb && Date.now() - rb > 70 * 60e3)
+  // (25/12  // (bez znovu-rozbalování 4 MB při každém vykreslení hlavičky)
+  if (isOwner() && (rs || REMOTE === DRIVE_BACKEND && SYNC.ok) && rb && Date.now() - rb > 3 * 3600e3)
     $('#driveSlot').innerHTML += `<a class="btnlink robotstoji" href="https://script.google.com/home/projects/1VFUKxlFRUoUftpwL6QMPlD9qVWo7YGK7l3V8TD2Lhiwui2CK6Imiecmq/edit" target="_blank" rel="noopener"
-      title="Robot naposledy sbíral ${esc(fmtDate(rb))}${rs?.info ? ` (${esc(rs.info)})` : ''}. Sám se nerozběhl ani po ťuknutí ze stránky – nejspíš mu Google zrušil povolení. Otevři ho, nahoře vyber funkci „nastavit“, klikni ▶ Spustit a povol přístup.">🤖 Robot stojí od ${hhmm(rb)}</a>`;
+      title="Grafy naposledy někdo měřil ${esc(fmtDate(rb))}${rs?.info ? ` (${esc(rs.info)})` : ''}. PC je asi vypnuté a robot na Googlu nemá povolení. Zapni PC (měří samo), nebo otevři robota, nahoře vyber funkci „nastavit“, klikni ▶ Spustit a povol přístup.">🤖 Robot stojí od ${hhmm(rb)}</a>`;
   // 🔔 grafik: tlačítko na povolení upozornění v hlavičce na KAŽDÉ záložce (dřív jen malé v Kalendáři – nevšiml si ho)
   if (!isOwner() && typeof Notification !== 'undefined' && !PING.on())
     $('#driveSlot').innerHTML += `<button class="primary pingbtn" data-pingon title="Upozornění se zvukem, když ti Samko pošle zadání miniatury">🔔 Povolit upozornění</button>`;
