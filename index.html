@@ -1261,7 +1261,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$|posty$)/;
-const APP_VERSION = '2026-12-25.226';
+const APP_VERSION = '2026-12-25.227';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -7685,7 +7685,7 @@ const POST_18 = /fetish|nsfw|\br ?34\b|rule ?34|hentai|\bporn|onlyfans|🔞|\bse
 const POST_BUG = /\b(disappear(ed|ing)?|vanished|crash(es|ed|ing)?|not working|(doesn|didn)['’]?t work|stuck (on|in|at)|can['’]?t (log ?in|open|play|claim|connect)|keeps? (kicking|freezing|crashing|disconnecting)|los(t|ing) (my |all |over |\d+\+? ?)+(gems?|account|progress|skins?|brawlers?|trophies)|\d+\+? gems (but|and now)|gems? (are|is|were|was)? ?(gone|missing))\b|вылета|пропал[аи]?\b|desapareci|spari(to|ti|te)|verschwunden|disparu/i;
 const POST_WAU = /👀|🤯|🚨|‼|😱|⚠|\?!|breaking|just filed|wait[ ,.!]|\bomg\b/i;
 // svátky a obyčejná slova, která v názvech taky vyskočí, ale nic neznamenají
-const HUB_SVATKY = /^(christmas|xmas|merry|santa|joyeux|noel|natale?|buon\w*|navidad\w*|feliz|weihnacht\w*|frohe|vanoc\w*|natal\w*|holidays?|рожд\w*|новым|годом|подар\w*|регал\w*|gifts?|presente?s?|regal\w*|brawlid\w*|브롤리데이|크리스마스|クリスマス|year|tutti|might|через|exclusiv\w*|turkce|unboxing|anima[ct]\w*|parceria|everyone|good|full|final\w*|these|things|only|edition|bolum|calendar|avvento|advent\w*|открытие|matcherino|shortsfeed|mini|supercell|brawlers?|today|https?|anyone|someone|something|anything|everything|nothing|mak(e|es|ing)|made|much|many|more|most|than|then|them|they|their|there|here|where|which|while|when|will|would|could|should|because|before|after|again|always|never|ever|even|still|just|also|only|really|very|some|such|other|another|same|been|being|were|does|doing|done|going|gonna|want|wants|need|needs|know|think|look|looks|says?|said|take|give|come|back|over|into|about|around|through|soon|tomorrow|yesterday|tonight|time|times|week|month|years?|life|people|friends?|community|special|return\w*|happy|love|hope|thanks?|please|great|nice|cool|better|little|every|each|both|first|last|next|long|right|left|down)$/;
+const HUB_SVATKY = /^(christmas|xmas|merry|santa|joyeux|noel|natale?|buon\w*|navidad\w*|feliz|weihnacht\w*|frohe|vanoc\w*|natal\w*|holidays?|рожд\w*|новым|годом|подар\w*|регал\w*|gifts?|presente?s?|regal\w*|brawlid\w*|브롤리데이|크리스마스|クリスマス|year|tutti|might|через|exclusiv\w*|turkce|unboxing|anima[ct]\w*|parceria|everyone|good|full|final\w*|these|things|only|edition|bolum|calendar|avvento|advent\w*|открытие|matcherino|shortsfeed|mini|supercell|brawlers?|today|https?|anyone|someone|something|anything|everything|nothing|mak(e|es|ing)|made|much|many|more|most|than|then|them|they|their|there|here|where|which|while|when|will|would|could|should|because|before|after|again|always|never|ever|even|still|just|also|only|really|very|some|such|other|another|same|been|being|were|does|doing|done|going|gonna|want|wants|need|needs|know|think|look|looks|says?|said|take|give|come|back|over|into|about|around|through|soon|tomorrow|yesterday|tonight|time|times|week|month|years?|life|people|friends?|community|special|version|favou?rites?|return\w*|happy|love|hope|thanks?|please|great|nice|cool|better|little|every|each|both|first|last|next|long|right|left|down)$/;
 let BURSTM = null, POST_PULL = 0;
 // slova, která za posledních 48 h vyskočila: v názvech videí je má najednou víc kanálů než v 5 dnech předtím (≥ 5 kanálů a 3×),
 // nebo je zatím točí jen pár kanálů, ale píšou o nich i hráči (≥ 3 posty). Z postů samotných ne – to by „hořelo“ každé běžné slovo.
@@ -7717,7 +7717,7 @@ function hubPosts(win) {
     p._cats = hubCats(p); if (p.sn) for (const c of HUB_CATS) if (!p._cats.includes(c[0]) && c[2].test(p.sn)) p._cats.push(c[0]);
     if (!p._cats.includes('bug') && POST_BUG.test(vse)) p._cats.push('bug');
     p._burst = [...burst].filter(([w]) => ws.has(w)).sort((a, b) => b[1] - a[1]).slice(0, 2);
-    const jeBrawl = p.z === 'reddit' || BRAWL_RX.test(vse) || p._burst.length > 0;
+    const jeBrawl = p.z === 'reddit' || BRAWL_RX.test(vse) || p._burst.length > 1; // bez slova Brawl jen se dvěma hořícími slovy („my pieces to the puzzle“)
     p.noise = !jeBrawl || POST_NOISE.test(vse) || otherGame({t:vse});
     const silne = ['leak', 'bug', 'secret', 'find'].filter(c => p._cats.includes(c)).length, slabe = p._cats.length - silne;
     p.score = Math.min(silne, 2) * 3 + Math.min(slabe, 2) + p._burst.length * 2 + (POST_WAU.test(vse) ? 1 : 0) + (p.t.length > 60 ? 1 : 0) + (now - p.pub < 12 * 3600e3 ? 1 : 0) - (p.t[0] === '@' ? 2 : 0);
