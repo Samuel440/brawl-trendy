@@ -1254,7 +1254,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$)/;
-const APP_VERSION = '2026-12-25.224';
+const APP_VERSION = '2026-12-25.225';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -2153,23 +2153,46 @@ async function syncPullInner(noPush, mode = 'front', got) {
 // ---------- Kvóta (reset o půlnoci pacifického času) ----------
 // Google u YouTube API hlídá dva denní limity na projekt (= API klíč): 100 HLEDÁNÍ a 10 000 ostatních dotazů.
 // Úzké hrdlo je hledání; ostatní (zhlédnutí, sledované kanály, můj kanál) je prakticky neomezené.
-// Počítadlo je jen za tohle zařízení – Google sčítá všechna zařízení se stejným klíčem dohromady.
+// Google sčítá všechna zařízení i roboty dohromady → počítá se společně přes sdílené bt_qs (viz 💰 rozpočet níž).
 const ptDate = () => new Date().toLocaleDateString('en-CA', {timeZone:'America/Los_Angeles'});
-// kolik hledání padne do konce dne při dnešním tempu (0 = ještě se nedá odhadnout)
-function projectSearches(s) {
-  const [h, m] = new Date().toLocaleTimeString('en-GB', {timeZone:'America/Los_Angeles', hour12:false}).split(':').map(Number);
-  const el = (h % 24) + m / 60;
-  return s < 2 || el < 2 ? 0 : Math.round(s * 24 / el);
-}
 const SEARCH_MAX = 100, QUERY_MAX = 10000;
-function quota(search = 0, query = 0) {
+// 💰 ROZPOČET NA CELÝ DEN (25/12 „už to využilo limit v 18:38“): dřív měla stránka, robot na Googlu i PC každý SVŮJ strop
+// (55 + 55 + 100 hledání) a o sobě nevěděli → dohromady víc, než Google dá, a večer nezbylo. Teď všichni píšou do bt_qs
+// (řádky robot / pc / github, stránky podle zařízení) a každý má svůj díl, který se uvolňuje postupně až do 9:00:
+//  🔎 100 hledání: 55 automatika (nejnovější videa států), 45 stránka; tvoje ruční hledání smí až do 100
+//  ⚡ 10 000 dotazů: ~3 100 denně měření grafů (má vždy přednost), zbytek stránka – na pozadí jen podle toho, kolik je hodin
+const QS_ROBOTI = ['robot', 'pc', 'github'], AUTO_S = 55, SBER_HOD = 130;
+let HODD = {t:0, h:0};
+function hodinDne() { // kolik hodin z „dne Googlu“ (od 9:00) uběhlo, 0–24
+  if (Date.now() - HODD.t > 20e3) {
+    const [h, m] = new Date().toLocaleTimeString('en-GB', {timeZone:'America/Los_Angeles', hour12:false}).split(':').map(Number);
+    HODD = {t:Date.now(), h:(h % 24) + m / 60};
+  }
+  return HODD.h;
+}
+function dnes(who = meWho()) { // dnešní spotřeba jednoho klíče: všechna zařízení + roboti (ti jedou na klíč majitele)
+  const d = ptDate(), o = {s:0, q:0, auto:0};
+  for (const [id, e] of Object.entries(ls('bt_qs', {}))) if (e.d === d && (e.who || '') === who) {
+    o.s += e.s || 0; o.q += e.q || 0; o.auto += QS_ROBOTI.includes(id) ? e.s || 0 : e.n || 0;
+  }
+  return o;
+}
+// kolik hledání je do 9:00 ještě schovaných pro automatiku
+const robotRezerva = (who = meWho()) => who ? 0 : Math.max(0, Math.min(AUTO_S - dnes(who).auto, Math.ceil(AUTO_S * (24 - hodinDne()) / 24) + 2));
+const searchAuto = () => searchLeft() && dnes().s + robotRezerva() < S.slimit - 2; // hledání, které si stránka pouští sama
+const autoSmi = () => { const d = dnes(); return searchLeft() && d.auto < AUTO_S * Math.min(1, (hodinDne() + 6) / 24) && d.s < S.slimit - 10; }; // nejnovější videa za robota
+const dotazyDnes = () => dnes().q;
+const dotazyObnova = () => dnes().q < QUERY_MAX - 500 - (meWho() ? 0 : SBER_HOD * (24 - hodinDne())); // obnova zhlédnutí po kliknutí / intervalu
+const dotazyPozadi = () => dnes().q < 800 + (meWho() ? 0 : SBER_HOD * hodinDne()) + 5000 * Math.min(1, hodinDne() / 15); // obnova na pozadí
+const dotazyStop = () => QUERY_MAX - (meWho() ? 0 : Math.round(80 * (24 - hodinDne()))); // zbytek nechat měření grafů do 9:00
+function quota(search = 0, query = 0, newest = 0) { // newest = hledání nejnovějších za robota (jde z jeho dílu)
   let q = ls('bt_quota', {d:''});
   if (q.d !== ptDate()) q = {d:ptDate(), s:0, q:0};
-  q.s = (q.s || 0) + search; q.q = (q.q || 0) + query; ss('bt_quota', q);
+  q.s = (q.s || 0) + search; q.q = (q.q || 0) + query; q.n = (q.n || 0) + newest; ss('bt_quota', q);
   // sdílené počítadlo: každé zařízení zapisuje jen svůj řádek do bt_qs, přes Disk ho vidí všichni
-  if (search || query || ls('bt_qs', {})[DEV_ID]?.d !== q.d) {
+  if (search || query || newest || ls('bt_qs', {})[DEV_ID]?.d !== q.d) {
     const qs = ls('bt_qs', {});
-    qs[DEV_ID] = {d:q.d, s:q.s, q:q.q, who:typeof meWho === 'function' ? meWho() : '', dev:matchMedia('(pointer:coarse)').matches ? '📱' : '💻', at:Date.now()};
+    qs[DEV_ID] = {d:q.d, s:q.s, q:q.q, n:q.n, who:typeof meWho === 'function' ? meWho() : '', dev:matchMedia('(pointer:coarse)').matches ? '📱' : '💻', at:Date.now()};
     for (const [id, e] of Object.entries(qs)) if (Date.now() - (e.at || 0) > 3 * 864e5) delete qs[id];
     ss('bt_qs', qs);
   }
@@ -2186,30 +2209,29 @@ function renderQuotaBar() {
   const me = typeof meWho === 'function' ? meWho() : '';
   by[me] ||= [];
   const parts = Object.entries(by).sort(([a], [b]) => (b === me) - (a === me)).map(([who, list]) => {
-    // + hledání robota (stejný projekt Googlu = stejná stovka) – patří majiteli
-    const s = list.reduce((a, e) => a + e.s, 0) + (who === '' ? robotSearches() : 0), q = list.reduce((a, e) => a + e.q, 0);
+    // (robot, PC a GitHub mají v bt_qs svoje řádky – stejný projekt Googlu = stejná stovka, patří majiteli)
+    const s = list.reduce((a, e) => a + (e.s || 0), 0), q = list.reduce((a, e) => a + (e.q || 0), 0);
     const lim = who === me ? S.slimit : SEARCH_MAX, hot = s >= lim * .85 || (who === me && searchBlocked());
     // jeden součet za všechna zařízení + bar, kolik z maxima je pryč
     const pct = (v, max) => Math.min(100, Math.round(v / max * 100));
     const bar = (v, max, pj) => `<span class="qm">${pj ? `<i class="qpj${pj > max ? ' over' : ''}" style="width:${pct(pj, max)}%"></i>` : ''}<i style="width:${pct(v, max)}%"></i></span>`;
-    // odhad do konce dne (reset o půlnoci pacifického času): dnešní tempo × zbývající hodiny
-    // odhad jen u majitele (tam běží automatika + robot); grafik hledá jen ručně, tam by tempo nic neznamenalo
-    const pj = who === '' ? projectSearches(s) : 0, pjq = who === '' ? projectSearches(q) : 0;
-    return `<span class="qp ${hot ? 'hot' : ''}" title="Hledání ${s} / ${lim} · dotazy ${q.toLocaleString('cs')} / ${QUERY_MAX.toLocaleString('cs')} (součet všech zařízení). Obnoví se v 9:00.${pj ? `\nSvětle zelená = odhad při dnešním tempu: ~${pj} / ${lim} do konce dne${pj > lim ? ' – NEVYJDE, hledání dojdou dřív' : ' – vyjde'}.` : ''}${pjq ? `\nDotazy ⚡ odhad: ~${pjq.toLocaleString('cs')} / ${QUERY_MAX.toLocaleString('cs')}${pjq > QUERY_MAX ? ' – NEVYJDE' : ' – vyjde'}.` : ''}"><b>${esc(typeof whoLabel === 'function' ? whoLabel(who) : 'Moje')}</b>
+    // světlý proužek = co je do 9:00 ještě schované pro automatiku (robot, PC, GitHub) – jen u majitele, grafik má svůj klíč
+    const pj = who === '' ? s + robotRezerva('') : 0, pjq = who === '' ? Math.round(q + SBER_HOD * (24 - hodinDne())) : 0;
+    return `<span class="qp ${hot ? 'hot' : ''}" title="Hledání ${s} / ${lim} · dotazy ${q.toLocaleString('cs')} / ${QUERY_MAX.toLocaleString('cs')} (součet všech zařízení, robota, PC a GitHubu). Obnoví se v 9:00.${pj ? `\nSvětle zelená = schované do 9:00 pro robota: hledání ${Math.max(0, pj - s)}, dotazy ~${(pjq - q).toLocaleString('cs')}. Zbytek je pro stránku a tvoje kliknutí.` : ''}"><b>${esc(typeof whoLabel === 'function' ? whoLabel(who) : 'Moje')}</b>
       <span class="qi">🔎 ${bar(s, lim, pj)} ${s}/${lim}${who === me && searchBlocked() ? ' – došla' : ''}</span><span class="qi">⚡ ${bar(q, QUERY_MAX, pjq)} ${q >= 1000 ? (q / 1000).toFixed(1).replace('.', ',') + ' tis.' : q}</span></span>`;
   });
   el.innerHTML = parts.join('');
 }
-// když Google řekne, že hledání došla (i z jiného zařízení), do resetu už hledat nezkoušíme
-const searchBlocked = () => ls('bt_sq_block', '') === ptDate();
-const searchLeft = () => !searchBlocked() && quota().s + (meWho() ? 0 : robotSearches()) < S.slimit;
+// když Google hledání odmítne, hodinu to nezkoušíme (dřív až do 9:00 – jenže 25/12 odmítl jedno hledání při 80 ze 100 a za hodinu zase bral)
+const searchBlocked = () => Date.now() - (+ls('bt_sq_block', 0) || 0) < 3600e3;
+const searchLeft = () => !searchBlocked() && dnes().s < S.slimit;
 
 // ---------- YouTube API ----------
 async function api(endpoint, params) {
   const isSearch = endpoint === 'search', q = quota();
   // vlastní denní limit hledání (např. grafik 20) – nad něj se nic nehledá
-  if (isSearch && !searchLeft()) throw Object.assign(new Error(`Na dnešek došla hledání (${q.s}/${S.slimit}). Obnovují se v 9:00. Do té doby se dál obnovují zhlédnutí a nová videa ze sledovaných kanálů.`), {code:'search'});
-  if (q.q >= QUERY_MAX) throw new Error('Došel denní limit dotazů. Obnoví se v 9:00.');
+  if (isSearch && !searchLeft()) throw Object.assign(new Error(`Na dnešek došla hledání (${dnes().s}/${S.slimit}). Obnovují se v 9:00. Do té doby se dál obnovují zhlédnutí a nová videa ze sledovaných kanálů.`), {code:'search'});
+  if (Math.max(q.q, dnes().q) >= dotazyStop()) throw new Error(`Došel denní limit dotazů${meWho() ? '' : ' pro stránku (zbytek je schovaný na měření grafů)'}. Obnoví se v 9:00.`);
   const url = 'https://www.googleapis.com/youtube/v3/' + endpoint + '?' + new URLSearchParams({...params, key:S.key});
   const res = await fetch(url);
   quota(isSearch ? 1 : 0, 1);
@@ -2218,8 +2240,8 @@ async function api(endpoint, params) {
     const reason = j.error.errors?.[0]?.reason || '';
     // Google posílá „došla hledání“ s různými kódy (quotaExceeded, rateLimitExceeded, 429…) → poznáme to podle textu
     if (/quota|limit/i.test(j.error.message) && /search/i.test(j.error.message)) {
-      ss('bt_sq_block', ptDate()); quota();
-      throw Object.assign(new Error('Google: na dnešek došlo 100 hledání pro tvůj klíč (sčítá všechna zařízení). Obnoví se v 9:00. Do té doby se dál obnovují zhlédnutí a nová videa ze sledovaných kanálů.'), {code:'search'});
+      ss('bt_sq_block', Date.now()); quota();
+      throw Object.assign(new Error('Google teď hledání odmítl (dává jich 100 denně na klíč, obnoví se v 9:00). Za hodinu to zkusím znovu. Do té doby se dál obnovují zhlédnutí a nová videa ze sledovaných kanálů.'), {code:'search'});
     }
     if (reason === 'quotaExceeded' || /quota exceeded/i.test(j.error.message)) throw new Error('Došel denní limit dotazů YouTube API. Obnoví se o půlnoci pacifického času (~9:00 u nás). Zatím vidíš uložená data.');
     if (reason === 'keyInvalid' || res.status === 400 && /key/i.test(j.error.message)) throw new Error('Neplatný API klíč – zkontroluj ho v ⚙️ Nastavení.');
@@ -2294,7 +2316,7 @@ async function fetchSet(c, p, pageToken, extra) {
   let ids = s.items.map(i => i.id.videoId).filter(Boolean);
   // u Novinek vždy (úplně čerstvá videa mají málo zhlédnutí a podle zhlédnutí by byla až na 2. stránce), jinde jen u zemí s málo kanály
   let dated = false;
-  if (extra && !pageToken && PERIODS[p].hours && (p === 'day' || needsDateSearch(c)) && searchLeft()) {
+  if (extra && !pageToken && PERIODS[p].hours && (p === 'day' || needsDateSearch(c)) && searchAuto()) {
     const d = await api('search', {...params, order:'date'});
     ids = [...new Set([...ids, ...d.items.map(i => i.id.videoId).filter(Boolean)])];
     dated = p === 'day';
@@ -2316,7 +2338,8 @@ async function fetchSet(c, p, pageToken, extra) {
 // ---------- 🕐 Nejnovější videa podle toho, kdy v dané zemi youtubeři vydávají ----------
 // Levná obnova každých 30 min hledání nestojí, ale najde jen nová videa sledovaných kanálů. Videa ostatních kanálů
 // najde jen hledání (100 denně pro všechna zařízení) – proto u Novinek/Týdne navíc hledáme NEJNOVĚJŠÍ videa
-// podle místního času země: všední den 12–17 h každou hodinu, jinak 7–23 h co 2 h; víkend už od 8 h každou hodinu; v noci ne.
+// podle místního času země: všední den 12–17 h co 2,5 h, jinak 7–23 h co 5 h; víkend 8–17 h co 3 h, jinak co 6 h; v noci ne.
+// (25/12) STEJNÉ intervaly mají robot (nsEvery_) i PC (nejnovejsi) – všech 13 států se tak za celý den vejde do 55 hledání.
 const TZ = {it:'Europe/Rome', de:'Europe/Berlin', ru:'Europe/Moscow', ua:'Europe/Kyiv', pl:'Europe/Warsaw', fr:'Europe/Paris', es:'Europe/Madrid',
   br:'America/Sao_Paulo', tr:'Europe/Istanbul', jp:'Asia/Tokyo', kr:'Asia/Seoul', en:'America/New_York', cz:'Europe/Prague'};
 function newestEvery(c, d = new Date()) { // minut mezi hledáními, 0 = teď nehledat
@@ -2324,21 +2347,18 @@ function newestEvery(c, d = new Date()) { // minut mezi hledáními, 0 = teď ne
   const h = +new Intl.DateTimeFormat('en-GB', {timeZone:tz, hour:'2-digit', hourCycle:'h23'}).format(d);
   const wd = new Intl.DateTimeFormat('en-US', {timeZone:tz, weekday:'short'}).format(d), weekend = wd === 'Sat' || wd === 'Sun';
   if (h < 7 || h >= 23) return 0;
-  return (weekend ? h >= 8 && h < 17 : h >= 12 && h < 17) ? 60 : 120;
+  return weekend ? (h >= 8 && h < 17 ? 180 : 360) : h >= 12 && h < 17 ? 150 : 300;
 }
 // 🤖 nejnovější videa teď hledá robot na Googlu (každých 10 min podle místního času, i když nikdo nemá stránku otevřenou)
 // – stránka pak sama nehledá. Když robot přes 3 h neběží, převezme to zase stránka.
 function robotNS() { const r = ls('bt_new', {})._robot; return r && Date.now() - r.at < 3 * 3600e3 ? r : null; }
-function robotSearches() { try { const r = ls('bt_new', {})._robot; return r && r.d === ptDate() ? r.s || 0 : 0; } catch { return 0; } } // (volá se i při startu stránky)
 function newestDue(c) { if (robotNS()) return false; const every = newestEvery(c); return !!every && Date.now() - (getSet(c.id, 'day')?.newTs || 0) >= every * 60e3 - 60e3; }
-// pojistka: hledání nejnovějších smí brát jen do 70 hledání denně (součet všech mých zařízení) –
-// zbytek ze 100 zůstane na plná hledání a ruční „Načíst dalších“ (víc států proklikaných za hodinu by jinak vzalo všechno)
-const NEWEST_CAP = 70;
-const searchesToday = () => Object.values(ls('bt_qs', {})).filter(e => e.d === ptDate() && (e.who || '') === meWho()).reduce((a, e) => a + (e.s || 0), 0) + (meWho() ? 0 : robotSearches());
+// (bere se z dílu automatiky – autoSmi: 55 denně dohromady s robotem a PC, uvolňuje se postupně)
 async function newestSearch(c) {
-  const day = baseSet(c.id, 'day'); if (!day || !searchLeft() || searchesToday() >= NEWEST_CAP) return 0;
+  const day = baseSet(c.id, 'day'); if (!day || !autoSmi()) return 0;
   const s = await api('search', {part:'snippet', type:'video', order:'date', maxResults:50, q:c.q || 'brawl stars', relevanceLanguage:c.lang, regionCode:c.region,
     publishedAfter:isoNoMs(new Date(Date.now() - 24 * 3600e3))});
+  quota(0, 0, 1);
   const have = new Set(day.items.map(i => i.id)), now = Date.now();
   const ids = s.items.map(i => i.id.videoId).filter(id => id && !have.has(id));
   const items = ids.length ? (await details(ids)).map(it => ({...classify(it), st:now})) : [];
@@ -2625,7 +2645,7 @@ async function discover(c, manual) {
 // důkladné kolo stojí 4–8 hledání → nejvýš jeden stát za den a jen když zbývá dost hledání na zbytek dne
 const discoverDue = c => Date.now() - (discInfo(c.id).last || 0) > S.discDays * 864e5
   && Date.now() - (discInfo('_auto').last || 0) > 20 * 3600e3
-  && S.slimit - quota().s >= (DISC_Q[c.id] || []).length + 15;
+  && S.slimit - dnes().s - robotRezerva() >= (DISC_Q[c.id] || []).length + 5;
 
 // Kolik HLEDÁNÍ by načtení stálo (ostatní dotazy jsou prakticky zdarma). 0 = jen lehká aktualizace.
 // extra = otevření ze seznamu státu (může přidat hledání nejnovějších)
@@ -2633,7 +2653,7 @@ function costFor(c, p, extra) {
   if (!PERIODS[p].hours) return 1;
   const set = baseSet(c.id, p);
   if (set && Date.now() - (set.searchTs || set.ts || 0) < SEARCH_EVERY * 60e3) return 0;
-  if (!searchLeft()) return 0; // hledání došla → stejně proběhne jen lehká aktualizace
+  if (set ? !searchAuto() : !searchLeft()) return 0; // hledání došla (nebo je zbytek schovaný pro robota) → proběhne jen lehká aktualizace
   return extra && needsDateSearch(c) ? 2 : 1;
 }
 // Kolik by stálo otevřít tenhle stát/období (stejná pravidla jako showCountry); 0 = jsou uložená čerstvá data.
@@ -2643,7 +2663,7 @@ function openCost(c, p) {
   const set = getSet(c.id, p);
   const maxAge = (S.auto && p !== 'all' ? S.interval : PERIODS[p].ttl) * 60e3;
   const full = set && Date.now() - set.ts < maxAge ? 0 : costFor(c, p, true);
-  const nw = !full && set && (p === 'day' || p === 'week') && newestDue(c) && searchLeft() && searchesToday() < NEWEST_CAP ? 1 : 0;
+  const nw = !full && set && (p === 'day' || p === 'week') && newestDue(c) && autoSmi() ? 1 : 0;
   return full || nw;
 }
 // 🔒 „tenhle stát teď načítám já“ – malá značka na Disku, nahraje se hned (velká data z pomalého mobilu můžou trvat).
@@ -2716,7 +2736,7 @@ async function ensureSet(c, p, force, light, extra) {
   if (!force && isFresh(set, p)) return set;
   const canLight = set && PERIODS[p].hours;
   // sady bez searchTs (vzniklé přesunem z Novinek do Týdne apod.) berou čas vzniku – jinak by se hledalo pokaždé
-  if (canLight && (!searchLeft() || (light && Date.now() - (set.searchTs || set.ts || 0) < SEARCH_EVERY * 60e3))) set = await refreshLight(c, p, set);
+  if (canLight && (!searchLeft() || (light && (!searchAuto() || Date.now() - (set.searchTs || set.ts || 0) < SEARCH_EVERY * 60e3)))) set = await refreshLight(c, p, set);
   else {
     let r;
     try { r = await fetchSet(c, p, null, extra); }
@@ -2811,20 +2831,27 @@ const getArchive = cid => {
 // Počty zhlédnutí se obnovují odstupňovaně: videa mladší 24 h při každé obnově (S.interval, výchozí 30 min),
 // starší jen jednou za S.oldEvery minut (výchozí 2 h) – mění se pomalu a je jich nejvíc, šetří to dotazy.
 // it.st = kdy se počty u videa naposled stáhly.
-async function refreshLight(c, p, set, kanaly = true) { // kanaly=false: jen počty zhlédnutí (načítání na pozadí – nová videa kanálů hlídá robot přes RSS zdarma)
-  const now = Date.now(), since = now - PERIODS[p].hours * 3600e3;
-  const old = new Map(set.items.map(i => [i.id, i]));
+// (25/12) 🤖 Zhlédnutí všech videí měří každou chvíli robot (body grafů bt_h_*) – stránka je dřív stahovala z YouTube ZNOVU
+// a na pozadí tím spálila ~440 dotazů za hodinu (většinu z 10 000 denních). Teď si nejdřív vezme jeho čísla (zdarma)
+// a z YouTube dotáhne jen videa, která robot dlouho nezměřil. pozadi=true: starší videa podle tempa robota (S.* platí pro otevřený stát).
+const odRobota = (it, ts) => { const b = histDb(histKey(it.id))[it.id], l = b?.[b.length - 1]; return l && l[0] > (it.st || ts || 0) + 60e3 ? {...it, views:l[1], st:l[0]} : it; };
+async function refreshLight(c, p, set, kanaly = true, pozadi = false) { // kanaly=false: jen počty zhlédnutí (načítání na pozadí – nová videa kanálů hlídá robot přes RSS zdarma)
+  const now = Date.now(), since = now - PERIODS[p].hours * 3600e3, robot = robotAlive();
+  // dotazů je málo → jen čísla od robota, YouTube vůbec (grafy a nová videa jedou dál)
+  const jenRobot = robot && (!dotazyObnova() || pozadi && !dotazyPozadi());
+  const old = new Map(set.items.map(i => [i.id, odRobota(i, set.ts)]));
   const keep = [...old.values()].filter(it => new Date(it.pub) >= since);
-  const due = keep.filter(it => {
+  const due = jenRobot ? [] : keep.filter(it => {
     const last = it.st || set.ts || 0, age = now - new Date(it.pub);
-    const every = age < 24 * 3600e3 ? S.interval : age < 7 * 864e5 ? S.oldEvery : S.weekEvery; // do 24 h / do 7 dní / starší
+    let every = age < 24 * 3600e3 ? S.interval : age < 7 * 864e5 ? S.oldEvery : S.weekEvery; // do 24 h / do 7 dní / starší
+    if (pozadi && robot) every = Math.max(every, age < 24 * 3600e3 ? 90 : age < 7 * 864e5 ? 300 : 1560);
     return now - last >= every * 60e3 - 60e3; // minuta tolerance, ať to nevypadne o vteřinu
   });
   const fresh = new Map((await details(due.map(it => it.id))).map(it => [it.id, {...classify(it, old.get(it.id).src), st:now}]));
   const items = keep.map(it => fresh.get(it.id) || it)
     .filter(it => new Date(it.pub) >= since);
   const have = new Set(items.map(i => i.id));
-  if (kanaly) items.push(...await fetchChannelVideos(c, p, have));
+  if (kanaly && !jenRobot) items.push(...await fetchChannelVideos(c, p, have));
   return {...set, ts:Date.now(), items:capItems(items, MAX_SET, c.id)};
 }
 
@@ -3108,7 +3135,7 @@ function renderSettings() {
       <div id="trashBox">${trashHtml()}</div>
     </div>
     <div class="sec" id="set-api"><h2>🔑 YouTube API</h2>
-      <div class="setrow"><span><b>Hledání dnes: ${q.s} / ${S.slimit}${searchBlocked() ? ' – došla' : ''} · ostatní dotazy: ${q.q.toLocaleString('cs')} / ${QUERY_MAX.toLocaleString('cs')}</b><span class="ch">Součet za všechna tvoje zařízení. Google dává na jeden API klíč 100 hledání a 10 000 ostatních dotazů denně, obnoví se kolem 9:00.</span></span></div>
+      <div class="setrow"><span><b>Hledání dnes: ${q.s} / ${S.slimit}${searchBlocked() ? ' – došla' : ''} · ostatní dotazy: ${q.q.toLocaleString('cs')} / ${QUERY_MAX.toLocaleString('cs')}</b><span class="ch">Součet za všechna tvoje zařízení, robota, PC a GitHub. Google dává na jeden API klíč 100 hledání a 10 000 ostatních dotazů denně, obnoví se v 9:00. Rozdělené je to na celý den: ${AUTO_S} hledání má robot, zbytek stránka a ty; měření grafů má u dotazů přednost.</span></span></div>
       <label class="setrow"><input type="number" min="1" max="100" step="1" data-set="slimit" value="${S.slimit}" style="width:70px"><span><b>Můj denní limit hledání</b><span class="ch">Nad tenhle počet hledání denně stránka už nehledá (ostatní jede dál). Grafikovi s vlastním klíčem klidně nech 100, jinak třeba 20.</span></span></label>
       <div class="setrow"><button id="btnKey">Změnit API klíč</button><span class="ch">Každý člověk má mít svůj vlastní klíč – pak si navzájem kvótu neberete.</span></div>
     </div>
@@ -5292,7 +5319,7 @@ const uplNeed = chId => { const e = uplGet(chId); return !e || Date.now() - e.at
 async function uplDrain() {
   if (UPLQ_BUSY) return; UPLQ_BUSY = true;
   try {
-    while (UPLQ.size && UPLQ_DONE < 40 && !document.hidden && quota().q < QUERY_MAX * .5) {
+    while (UPLQ.size && UPLQ_DONE < 40 && !document.hidden && dotazyPozadi()) {
       const id = UPLQ.values().next().value; UPLQ.delete(id); UPLQ_DONE++;
       try { await uplFetch(id); } catch (e) { UPLQ.clear(); break; } // bez klíče / limit → dnes už nezkoušet
       document.querySelectorAll('#main .card[data-id] .histmini[data-bd]').forEach(el => { if (CARD_ITEMS.get(el.closest('.card').dataset.id)?.chId === id) delete el.dataset.bd; });
@@ -6847,7 +6874,7 @@ async function showCountryInner(force) {
   if (S.auto && due && p !== 'all' && !force) ss('bt_autoAt', Date.now()); // odpočet jede znovu od teď – pro všechny záložky i zařízení
   // 🔒 bude se hledat (stojí kvótu)? → ještě jednou čerstvě Disk + značka „načítám já“; když to právě načítá
   // jiné zařízení (třeba mobil před 10 s na pomalém internetu), nehledat a počkat na jeho data
-  const willSearch = () => (needs() && costFor(c, p, true) > 0) || ((p === 'day' || p === 'week') && newestDue(c) && searchLeft());
+  const willSearch = () => (needs() && costFor(c, p, true) > 0) || ((p === 'day' || p === 'week') && newestDue(c) && autoSmi());
   if (REMOTE === DRIVE_BACKEND && willSearch()) {
     // (znovu jen ten jeden stát/období + značky „načítám já“ a počítadla hledání – ne celý Disk)
     if (await pullKeys([ckey(c.id, p), 'bt_busy', 'bt_qs']).catch(() => false)) redraw();
@@ -7613,7 +7640,7 @@ const HUB_Q = ['brawl stars leak|sneak peek|brawl talk', 'brawl stars bug|glitch
 let HUB_BUSY = false, HUB_TRIED = 0;
 async function hubSearch(force) {
   const h = ls('bt_hub', {items:[]});
-  if (HUB_BUSY || !S.key || !searchLeft() || (!force && Date.now() - (h.searchTs || 0) < 12 * 3600e3)) return 0;
+  if (HUB_BUSY || !S.key || !(force ? searchLeft() : searchAuto()) || (!force && Date.now() - (h.searchTs || 0) < 12 * 3600e3)) return 0;
   HUB_BUSY = true; HUB_TRIED = Date.now();
   try {
     const after = isoNoMs(new Date(Date.now() - 3 * 864e5)); let ids = [];
@@ -7670,7 +7697,7 @@ function renderHub() {
   autoTranslate?.();
   // 2× denně samo cílené hledání (jen s klíčem a když zbývají hledání)
   // (pokus nejvýš jednou za 30 min – když hledání dojdou nebo chyba, nezkoušet dokola)
-  if (!HUB_BUSY && S.key && searchLeft() && Date.now() - (h.searchTs || 0) > 12 * 3600e3 && Date.now() - HUB_TRIED > 30 * 60e3)
+  if (!HUB_BUSY && S.key && searchAuto() && Date.now() - (h.searchTs || 0) > 12 * 3600e3 && Date.now() - HUB_TRIED > 30 * 60e3)
     hubSearch().then(n => { if (n && S.period === 'hub') renderHub(); });
 }
 document.addEventListener('click', e => {
@@ -8496,7 +8523,7 @@ async function autoRefresh() {
 }
 // 🌙 NAČÍTÁNÍ NA POZADÍ: po otevření stránky (a pak nejvýš co hodinu) se postupně, po jednom, obnoví i státy, na které
 // zrovna nekoukáš – jen počty zhlédnutí (1 dotaz na 50 videí, ~2–6 na stát; hledání ani dotazy na kanály to nestojí –
-// nová videa sledovaných kanálů najde robot přes RSS zdarma). Nejvýš do 60 % denních dotazů, ať zbyde na klikání.
+// nová videa sledovaných kanálů najde robot přes RSS zdarma). Podle 💰 rozpočtu (dotazyPozadi), ať zbyde na klikání i na noc.
 // Kliknutí na stát pak ukáže čerstvá data hned (dřív se čekalo ~15 s). Když jiné zařízení stát právě obnovilo,
 // vezme se jeho výsledek z Disku. Při tvém kliknutí / načítání otevřeného státu se počká, ať se nic nepere.
 // (16/12) „pořád se Německo po kliknutí načítá“: dřív se na pozadí obnovovalo jen jednou za hodinu, ale stát zastaral
@@ -8538,20 +8565,19 @@ async function bgWarm() {
       let set = getSet(c.id, p);
       const robot = robotAlive();
       // robot stojí → nová videa sledovaných kanálů (bez hledání) a nejnovější videa (hledání) obstará stránka sama
-      const kanaly = p === 'day' && !robot && Date.now() - (BG.ch[c.id] || 0) >= 3 * 3600e3 && dotazyDnes() < QUERY_MAX * 0.4;
-      const nejnovejsi = p === 'day' && set && newestDue(c) && searchLeft() && searchesToday() < NEWEST_CAP - 15;
+      const kanaly = p === 'day' && !robot && Date.now() - (BG.ch[c.id] || 0) >= 3 * 3600e3 && dotazyPozadi();
+      const nejnovejsi = p === 'day' && set && newestDue(c) && autoSmi();
       if (!set || busyElsewhere(c.id)) continue; // nikdy nenačtené (to stojí hledání) / načítá jiné zařízení
       const limit = p === 'day' ? fresh : S.interval * 60e3;
       if (Date.now() - set.ts < limit && !kanaly && !nejnovejsi) continue; // čerstvé
-      if (p !== 'day' && dotazyDnes() > QUERY_MAX * 0.5) continue; // Týden jen když je kvóty dost
+      if (!robot && !dotazyPozadi()) break; // robot stojí a dotazů na tuhle hodinu je málo → nechat je na tvoje kliknutí (jinak se jede z čísel robota)
       bgNote(`🔄 na pozadí: ${c.name} – ${PERIODS[p].label} (${++hotovo})`);
       try {
         // (jen soubor tohohle státu, ne celý Disk – to by čekalo i na body grafů)
         if (await diskNewer(ckey(c.id, p), set.ts)) { await pullKeys([ckey(c.id, p)]).catch(() => {}); set = getSet(c.id, p); if (Date.now() - set.ts < limit && !kanaly && !nejnovejsi) continue; }
-        if (dotazyDnes() > QUERY_MAX * 0.6) break; // šetřit kvótu na tvoje kliknutí
         if (Date.now() - set.ts >= limit || kanaly) {
           if (kanaly) BG.ch[c.id] = Date.now();
-          const nove = await refreshLight(c, p, set, kanaly);
+          const nove = await refreshLight(c, p, set, kanaly, true);
           // ukládání po krocích s chvilkou pro prohlížeč mezi nimi (každý krok = velký seznam)
           await syncBreath(); putSet(c.id, p, nove);
           if (p === 'day') { await syncBreath(); mergeInto(c.id, 'week', nove.items); }
@@ -8565,7 +8591,7 @@ async function bgWarm() {
         if (S.country === c.id && TIME_PERIODS.includes(S.period) && !S.view) calmRerender();
         renderHeader();
         clearTimeout(SYNC.timer); SYNC.timer = setTimeout(() => syncPush(), 4000); // i na Disk (mobil, grafik) průběžně
-      } catch (e) { if (/quota|kvót/i.test(e.message)) break; }
+      } catch (e) { if (/quota|kvót|limit/i.test(e.message)) break; }
       await new Promise(r => setTimeout(r, 1200)); // po jednom, s pauzou – ať stránka nezasekává
     }
   } finally {
@@ -8574,8 +8600,6 @@ async function bgWarm() {
   }
 }
 const loadBusy = () => !!document.querySelector('#loadNote');
-// dnešní dotazy MÉHO klíče (všechna moje zařízení dohromady – sdílené počítadlo bt_qs)
-const dotazyDnes = () => { const d = ptDate(), me = meWho(); return Object.values(ls('bt_qs', {})).filter(e => e.d === d && (e.who || '') === me).reduce((a, e) => a + (e.q || 0), 0); };
 setInterval(() => { if (!BG.busy && Date.now() - BG.at >= BG_EVERY) bgWarm(); }, 20e3);
 
 setInterval(() => {
