@@ -5,6 +5,7 @@ a 13 000 starších videí z uložených kanálů se neměřilo nikdy. Tenhle sb
   📈 co 30 min změří všechna videa, která už mají být změřená znovu (pravidla společná s GitHubem: hist.py)
   🔔 co 10 min nová videa 📌 kanálů z RSS, co 4 h všech sledovaných kanálů + nejnovější videa hledáním podle místního času
      – jen když tohle zrovna nedělá robot na Googlu
+  🐦👽 co hodinu posty hráčů z X (Twitteru) a Redditu do „Bugy & leaky“ – jen když je nestáhl robot
   🩺 hlídá všechny tři sběrače; když některý dlouho stojí, pípne mobil
 Když robot na Googlu jede, PC jen doměří to, co nestihl.
 
@@ -19,6 +20,7 @@ Spouští ho sledování Výroby (vyroba_sledovani.py) po startu PC a hlídá, �
 import calendar
 import ctypes
 import datetime as dt
+import html
 import json
 import os
 import re
@@ -29,6 +31,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from email.utils import parsedate_to_datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hist  # noqa: E402  (pravidla měření – stejná jako GitHub)
@@ -52,6 +55,58 @@ HLEDANI_MAX = 90              # přes 90 hledání celkem už jen ruční hledá
 VLAKEN = 8
 
 ted_ms = lambda: int(time.time() * 1000)  # noqa: E731
+
+# ---------- 🐦👽 posty hráčů (stejná pravidla jako robot: posty_ v robot-apps-script.gs) ----------
+# X z veřejného RSS Google Zpráv, Reddit z Upozornění Google (adresa RSS v _soukrome\reddit_rss.txt, na GitHub nepatří)
+REDDIT_RSS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_soukrome", "reddit_rss.txt")
+POSTY_DNU = 7
+POSTY_X = ['"brawl stars" site:x.com when:1d', 'brawlstars site:x.com when:1d',
+           '"brawl stars" (found OR noticed OR hidden OR secret OR "easter egg" OR teaser OR hint) site:x.com when:2d',
+           '"brawl stars" (leak OR leaked OR "sneak peek" OR collab OR "brawl talk") site:x.com when:2d',
+           '"brawl stars" (bug OR glitch OR broken OR exploit) site:x.com when:2d',
+           '"brawl stars" ("qr code" OR puzzle OR event OR free) site:x.com when:2d',
+           '("бравл старс" OR ブロスタ OR 브롤스타즈) site:x.com when:1d']
+POSTY_SPAT = re.compile(r"^(.{1,70} \(@\w+\)( on X)?|(reposts|replies|media|posts|likes) by .*|.* reposted|.* - search)$", re.I)
+POSTY_18 = re.compile(r"fetish|nsfw|\br ?34\b|rule ?34|hentai|\bporn|onlyfans|🔞|impregnat|lewd", re.I)
+
+
+def _text(s):
+    s = re.sub(r"<!\[CDATA\[|\]\]>", "", s or "")
+    for _ in range(2):
+        s = re.sub(r"<[^>]+>", " ", html.unescape(s))
+    return re.sub(r"\s+", " ", s.replace("\xa0", " ")).strip()
+
+
+def _tag(x, t):
+    m = re.search(rf"<{t}[^>]*>(.*?)</{t}>", x, re.S)
+    return m[1] if m else ""
+
+
+def _klic(t):
+    return re.sub(r"[\W_]+", "", re.sub(r"https?://\S+", "", t.lower()))[:60]
+
+
+def posty_z(xml):
+    """Jedna odpověď (RSS Google Zpráv / Atom Upozornění) → [(id, záznam)]"""
+    out = []
+    for x in re.findall(r"<item>.*?</item>", xml, re.S):
+        i = _tag(x, "guid").strip()
+        if not re.fullmatch(r"[\w-]{20,400}", i) or not re.search(r'<source url="https://(www\.)?(x|twitter)\.com', x):
+            continue
+        try:
+            pub = int(parsedate_to_datetime(_tag(x, "pubDate")).timestamp() * 1000)
+        except Exception:  # noqa: BLE001
+            continue
+        out.append((i, {"z": "x", "t": re.sub(r" - X$", "", _text(_tag(x, "title")))[:400], "pub": pub}))
+    for x in re.findall(r"<entry>.*?</entry>", xml, re.S):
+        m = re.search(r'<link [^>]*href="([^"]+)"', x)
+        m = m and re.search(r"reddit\.com/r/(\w+)/comments/(\w+)", urllib.parse.unquote(html.unescape(m[1])))
+        pub = hist.cas_ms(_tag(x, "published"))
+        if not m or not pub:
+            continue
+        t = re.sub(r" ?: ?r/\w+.*$", "", re.sub(r" ?([:|-] ?(r/\w+|reddit))+\s*$", "", _text(_tag(x, "title")), flags=re.I), flags=re.I)
+        out.append((f"r:{m[1]}:{m[2]}", {"z": "reddit", "t": t[:400], "pub": pub, "sn": _text(_tag(x, "content"))[:300]}))
+    return out
 
 
 def log(*a):
@@ -526,6 +581,52 @@ class Sberac:
                     pridano += 1
         return kolik, pridano
 
+    # --- 🐦👽 posty hráčů z X a Redditu (když je do 100 min stáhl robot, nedělá se nic)
+    def posty(self):
+        ted, cil = ted_ms(), os.path.join(SLOZKA, "s_bt_posty__github-action.json")
+        if not os.path.exists(cil):  # robot si soubor založit nesmí → připravit mu ho
+            self.na_disk(cil, {"k": "bt_posty", "v": {}, "t": 0})
+        robot = (((self.nacti(cil) or {}).get("v") or {}).get("_robot") or {}).get("at", 0)
+        if ted - max(robot, self.zv.get("posty_at", 0)) < 100 * 60e3:
+            return
+        adresy = ["https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"}) for q in POSTY_X]
+        try:
+            with open(REDDIT_RSS, encoding="utf-8-sig") as f:
+                adresy += [u for u in f.read().split() if re.match(r"https://www\.google\.[a-z.]+/alerts/feeds/", u)]
+        except OSError:
+            pass
+
+        def stahni(u):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; feed-reader)"}), timeout=20) as r:
+                    return r.read().decode("utf-8", "replace")
+            except Exception:  # noqa: BLE001
+                return None
+
+        moje = os.path.join(SLOZKA, "s_bt_posty__pc.json")
+        v = {i: e for i, e in ((self.nacti(moje) or {}).get("v") or {}).items() if i[0] != "_" and ted - e["pub"] < POSTY_DNU * 24 * H}
+        uz, novych, ok = {e["z"] + _klic(e["t"]) for e in v.values()}, 0, 0
+        with ThreadPoolExecutor(3) as ex:
+            for xml in ex.map(stahni, adresy):
+                if xml is None:
+                    continue
+                ok += 1
+                for i, e in posty_z(xml):
+                    k = _klic(e["t"])
+                    if i in v or len(k) < 8 or ted - e["pub"] >= POSTY_DNU * 24 * H or e["z"] + k in uz or POSTY_SPAT.match(e["t"]) or POSTY_18.search(e["t"]):
+                        continue
+                    uz.add(e["z"] + k)
+                    v[i] = e
+                    novych += 1
+        if not ok:
+            raise RuntimeError("Google Zprávy neodpovídají")
+        n = {z: sum(1 for e in v.values() if e["z"] == z) for z in ("x", "reddit")}
+        v["_robot"] = {"at": ted, **n, "kdo": "pc"}
+        self.na_disk(moje, {"k": "bt_posty", "v": v, "t": ted})
+        self.zv["posty_at"] = ted
+        self.uloz()
+        log(f"🐦 posty hráčů +{novych} (X {n['x']}, Reddit {n['reddit']}) · kanálů {ok}/{len(adresy)}")
+
     # --- 🩺 hlídání všech tří sběračů
     def hlidej(self):
         ted = ted_ms()
@@ -573,10 +674,10 @@ def smycka():
     log("▶ sběrač na PC běží, pid", os.getpid())
     s = Sberac()
     s.tep()
-    dalsi = {"zvonecek": time.time() + 5, "sber": time.time() + 20, "hlidej": time.time() + 600}
-    kazdych = {"zvonecek": ZVON_S, "sber": SBER_S, "hlidej": 3 * 3600}
+    dalsi = {"zvonecek": time.time() + 5, "sber": time.time() + 20, "posty": time.time() + 90, "hlidej": time.time() + 600}
+    kazdych = {"zvonecek": ZVON_S, "sber": SBER_S, "posty": 20 * 60, "hlidej": 3 * 3600}
     while True:
-        for co in ("zvonecek", "sber", "hlidej"):
+        for co in ("zvonecek", "sber", "posty", "hlidej"):
             if time.time() < dalsi[co]:
                 continue
             dalsi[co] = time.time() + kazdych[co]
@@ -614,4 +715,5 @@ if __name__ == "__main__":
         S = Sberac()
         S.zvonecek()
         S.sber()
+        S.posty()
         S.pocitadlo()

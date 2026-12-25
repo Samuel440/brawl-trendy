@@ -122,7 +122,7 @@ function tick_() {
   if (now - g('b_trig') > 65 * 60e3 && now - g('b_heal') > 30 * 60e3) { spoustece_(); akce.push('spouštěče znovu založené'); }
   // sběr / zvoneček je na řadě a spouštěč ho nestihl → udělat hned tady (nepočítá se do limitu spouštěčů)
   if (now - g('b_sber') > 40 * 60e3 && !running_('sber')) {
-    try { run_(true); p.setProperty('b_sber', String(Date.now())); akce.push('sběr'); } finally { done_('sber'); }
+    try { run_(true); p.setProperty('b_sber', String(Date.now())); akce.push('sběr'); try { posty_(); } catch (e) { console.log('🐦 posty:', e.message); } } finally { done_('sber'); }
   } else if (now - g('b_zv') > 25 * 60e3 && !running_('zv')) {
     try { zvonecek_(); p.setProperty('b_zv', String(Date.now())); akce.push('zvoneček'); } finally { done_('zv'); }
   }
@@ -369,6 +369,67 @@ function novinky_(nw, now, t0) {
   return added;
 }
 
+// 🐦👽 (25/12 „přidej do bugy a leaky i TWITTER a REDDIT“) POSTY HRÁČŮ – jednou za hodinu po sběru grafů
+// Reddit v listopadu 2026 zrušil RSS i volné čtení a X dává posty jen za peníze → čtou se veřejné kanály Googlu pro čtečky:
+// X z Google Zpráv (site:x.com), Reddit z Upozornění Google (adresa RSS je ve vlastnosti skriptu reddit_rss, víc adres = mezera).
+// Zapisuje se do s_bt_posty__github-action.json (soubor zakládá PC nebo stránka); co z toho je zajímavé, vybírá stránka.
+const POSTY_KAZDYCH = 55 * 60e3, POSTY_DNU = 7;
+const POSTY_X = ['"brawl stars" site:x.com when:1d', 'brawlstars site:x.com when:1d',
+  '"brawl stars" (found OR noticed OR hidden OR secret OR "easter egg" OR teaser OR hint) site:x.com when:2d',
+  '"brawl stars" (leak OR leaked OR "sneak peek" OR collab OR "brawl talk") site:x.com when:2d',
+  '"brawl stars" (bug OR glitch OR broken OR exploit) site:x.com when:2d',
+  '"brawl stars" ("qr code" OR puzzle OR event OR free) site:x.com when:2d',
+  '("бравл старс" OR ブロスタ OR 브롤스타즈) site:x.com when:1d'];
+const POSTY_SPAT = /^(.{1,70} \(@\w+\)( on X)?|(reposts|replies|media|posts|likes) by .*|.* reposted|.* - search)$/i;
+const POSTY_18 = /fetish|nsfw|\br ?34\b|rule ?34|hentai|\bporn|onlyfans|🔞|impregnat|lewd/i;
+function text_(s) { // HTML z RSS → čistý text
+  const e = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' '};
+  const d = x => x.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, k) => k[0] === '#' ? String.fromCodePoint(/^#x/i.test(k) ? parseInt(k.slice(2), 16) : +k.slice(1)) : e[k] || m);
+  return d(d(String(s || '')).replace(/<[^>]+>/g, ' ')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+const tag_ = (x, t) => (x.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')) || [])[1] || '';
+function postyZ_(xml) { // jedna odpověď (RSS Google Zpráv / Atom Upozornění) → [{id, t, sn, pub, z}]
+  const out = [];
+  for (const x of xml.match(/<item>[\s\S]*?<\/item>/g) || []) {
+    const id = tag_(x, 'guid').trim(); if (!/^[\w-]{20,400}$/.test(id) || !/<source url="https:\/\/(www\.)?(x|twitter)\.com/.test(x)) continue;
+    out.push({id, z: 'x', t: text_(tag_(x, 'title')).replace(/ - X$/, ''), pub: Date.parse(tag_(x, 'pubDate'))});
+  }
+  for (const x of xml.match(/<entry>[\s\S]*?<\/entry>/g) || []) {
+    const m = decodeURIComponent(text_((x.match(/<link [^>]*href="([^"]+)"/) || [])[1])).match(/reddit\.com\/r\/(\w+)\/comments\/(\w+)/); if (!m) continue;
+    out.push({id: `r:${m[1]}:${m[2]}`, z: 'reddit', t: text_(tag_(x, 'title')).replace(/ ?([:|-] ?(r\/\w+|reddit))+\s*$/i, '').replace(/ ?: ?r\/\w+.*$/i, ''), sn: text_(tag_(x, 'content')).slice(0, 300), pub: Date.parse(tag_(x, 'published'))});
+  }
+  return out;
+}
+function posty_() {
+  const p = PropertiesService.getScriptProperties(), c = CacheService.getScriptCache(), now = Date.now();
+  if (now - (+p.getProperty('b_posty') || 0) < POSTY_KAZDYCH) return;
+  let fid = c.get('posty_id');
+  if (!fid) { const f = robotFile_(folder_(), 'bt_posty'); if (!f) { console.log('🐦 chybí s_bt_posty__github-action.json – založí ho sběrač na PC'); return; } fid = f.getId(); c.put('posty_id', fid, 21600); }
+  const doc = dGetAll_([fid])[0];
+  if (!doc) { c.remove('posty_id'); return; }
+  const adresy = POSTY_X.map(q => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=en-US&gl=US&ceid=US:en').concat((p.getProperty('reddit_rss') || '').split(/\s+/).filter(u => /^https:\/\/www\.google\.[a-z.]+\/alerts\/feeds\//.test(u)));
+  const res = fetchAll_(adresy.map(url => ({url, muteHttpExceptions: true, timeoutSeconds: 20})), 4);
+  const v = doc.v || {}, klic = t => t.toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 60), uz = {}, pocet = {x: 0, reddit: 0};
+  let ok = 0, novych = 0;
+  for (const id in v) if (id[0] !== '_') { if (now - v[id].pub > POSTY_DNU * 24 * H) delete v[id]; else uz[v[id].z + klic(v[id].t)] = 1; }
+  for (const r of res) {
+    if (r.getResponseCode() !== 200) { console.log('🐦 kanál neodpověděl:', r.getResponseCode()); continue; }
+    ok++;
+    for (const e of postyZ_(r.getContentText())) {
+      const k = klic(e.t);
+      if (v[e.id] || k.length < 8 || !(now - e.pub < POSTY_DNU * 24 * H) || uz[e.z + k] || POSTY_SPAT.test(e.t) || POSTY_18.test(e.t)) continue;
+      uz[e.z + k] = 1; novych++;
+      v[e.id] = Object.assign({z: e.z, t: e.t.slice(0, 400), pub: e.pub}, e.sn ? {sn: e.sn} : {});
+    }
+  }
+  if (!ok) return; // nic neodpovědělo → nechat, zkusí se při dalším sběru
+  for (const id in v) if (id[0] !== '_') pocet[v[id].z]++;
+  v._robot = {at: now, x: pocet.x, reddit: pocet.reddit};
+  if (!dPutAll_([{id: fid, doc: {k: 'bt_posty', v, t: now}}])[0]) { c.remove('posty_id'); return; }
+  p.setProperty('b_posty', String(now));
+  console.log(`🐦 posty hráčů: +${novych} (celkem X ${pocet.x}, Reddit ${pocet.reddit}), kanálů ${ok}/${adresy.length}, ${Math.round((Date.now() - now) / 1000)} s`);
+}
+
 // 📈 Sběr grafů (spouštěč co 30 min)
 function sber(e) {
   beat_('b_trig');
@@ -379,6 +440,7 @@ function sber(e) {
     // samooprava (web) ho před chvílí udělala → teď ne (šetří limit spouštěčů)
     if (Date.now() - (+PropertiesService.getScriptProperties().getProperty('b_sber') || 0) < 20 * 60e3) { console.log('Sběr proběhl před chvílí (samooprava) – přeskakuji.'); return; }
     run_(false); ran = true;
+    try { posty_(); } catch (e) { console.log('🐦 posty se nepovedly (grafy jsou hotové):', e.message); }
   } finally { addUsage_(Date.now() - t0); done_('sber'); if (ran) beat_('b_sber'); }
 }
 
