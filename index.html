@@ -1295,7 +1295,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$|posty$)/;
-const APP_VERSION = '2026-12-26.230';
+const APP_VERSION = '2026-12-26.231';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -5371,20 +5371,35 @@ function viewsAtEst(pts, age, others) {
   if (r.length < 3) return null;
   return {v:Math.max(prev, Math.min(b[1], Math.round(b[1] * quant(r, .5)))), est:true, T};
 }
-// rejstřík Brawl videí podle kanálu – postaví se JEDNOU (pak 60 s z paměti), ať šedé pásmo zvládnou i desítky karet bez lagu
+// Brawl videa JEDNOHO kanálu, která stránka zná (pro šedé pásmo a srovnání s kanálem).
+// ⚡ (26/12 „laguje to“) dřív se kvůli každé kartě připravila VŠECHNA videa celého státu (1–3 s zásek) a pamatoval se jen
+// poslední stát – v Bugy & leaky, kde jsou státy promíchané, se to počítalo pořád dokola. Teď se videa státu jen rozdělí
+// podle kanálů (pár ms, platí, dokud se seznamy nezmění) a připraví se jen těch pár z kanálu na kartě.
 var PEERIDX = null; // var: ss() ho maže při každé změně dat (a ss běží už při startu stránky)
-function peerIndex(cs) {
-  const key = cs.map(c => c.id).join();
-  if (PEERIDX?.key === key && Date.now() - PEERIDX.at < 60e3) return PEERIDX.map;
-  const map = new Map(), seen = new Set();
-  // (23/11) BEZ 🏆 Celé doby: tam je 25 NEJPOPULÁRNĚJŠÍCH videí každého kanálu – mezi „poslední videa“ nepatří
-  const old = Date.now() - 30 * 864e5;
-  for (const c of cs) { const pop = new Set((getSet(c.id, 'all')?.items || []).filter(x => new Date(x.pub) < old).map(x => x.id));
-  for (const x of prepare([...['day', 'week', 'month'].flatMap(p => getSet(c.id, p)?.items || []), ...(getArchive(c.id)?.items || []).filter(x => !pop.has(x.id))], c)) {
-    if (!x.chId || seen.has(x.id) || otherGame(x) || (x.cand && !candOk(x))) continue;
-    seen.add(x.id); (map.get(x.chId) || map.set(x.chId, []).get(x.chId)).push(x);
-  } }
-  PEERIDX = {key, at:Date.now(), map}; return map;
+const PEERSUR = new Map(); // stát → {st, at, map: kanál → jeho videa}
+function peerSurova(c) {
+  const arch = getArchive(c.id)?.items || [], st = [...['day', 'week', 'month', 'all'].map(p => kvRaw(ckey(c.id, p))), kvRaw(akey(c.id))];
+  let m = PEERSUR.get(c.id);
+  if (!m || Date.now() - m.at > 30 * 60e3 || st.some((x, i) => x !== m.st[i])) {
+    // (23/11) BEZ 🏆 Celé doby: tam je 25 NEJPOPULÁRNĚJŠÍCH videí každého kanálu – mezi „poslední videa“ nepatří
+    const old = Date.now() - 30 * 864e5, pop = new Set((getSet(c.id, 'all')?.items || []).filter(x => Date.parse(x.pub) < old).map(x => x.id)), map = new Map();
+    const dej = x => { if (x.chId) (map.get(x.chId) || map.set(x.chId, []).get(x.chId)).push(x); };
+    for (const p of ['day', 'week', 'month']) for (const x of getSet(c.id, p)?.items || []) dej(x);
+    for (const x of arch) if (!pop.has(x.id)) dej(x);
+    PEERSUR.set(c.id, m = {st, at:Date.now(), map});
+  }
+  return m.map;
+}
+function peerPool(cs, chId) {
+  const sur = cs.map(c => [c, peerSurova(c).get(chId) || []]), key = chId + '|' + cs.map(c => c.id).join();
+  if (!PEERIDX || Date.now() - PEERIDX.at > 60e3) PEERIDX = {at:Date.now(), m:new Map()};
+  let l = PEERIDX.m.get(key);
+  if (!l) {
+    const seen = new Set(); l = [];
+    for (const [c, xs] of sur) for (const x of prepare(xs, c)) { if (seen.has(x.id) || otherGame(x) || (x.cand && !candOk(x))) continue; seen.add(x.id); l.push(x); }
+    PEERIDX.m.set(key, l);
+  }
+  return l;
 }
 // srovnává se s POSLEDNÍMI 10 Brawl videi kanálu (jako „typický výkon“ v YouTube Studiu)
 const PEER_MAX = 10;
@@ -5419,7 +5434,7 @@ function uplStore(chId, got) {
 // posledních 10 Brawl videí kanálu stejného typu (video / short) bez tohohle videa, nejnovější první
 function lastTen(it) {
   if (!it.chId) return [];
-  const pool = peerIndex(it.c?.id ? [it.c] : COUNTRIES).get(it.chId) || [], u = uplGet(it.chId);
+  const pool = peerPool(it.c?.id ? [it.c] : COUNTRIES, it.chId), u = uplGet(it.chId);
   let list = pool;
   if (u) {
     const have = new Map(pool.map(x => [x.id, x])), newest = Math.max(0, ...u.items.map(x => +new Date(x.pub)));
@@ -5469,7 +5484,9 @@ function fillBands() {
     if (run !== BAND_RUN) return; // mezitím se stránka překreslila → tahle várka už neplatí
     const els = [...document.querySelectorAll('#main .card[data-id] .histmini:not([data-bd])')].slice(0, 6);
     if (!els.length) { if (UPLQ.size) uplDrain(); return; }
+    const t0 = performance.now();
     for (const el of els) {
+      if (performance.now() - t0 > 12) break; // zbytek v dalším kroku, ať se stránka nesekne
       el.dataset.bd = '1';
       const it = CARD_ITEMS.get(el.closest('.card').dataset.id); if (!it || histWait(it)) continue;
       const pts = histOf(it); if (pts.length < 3) continue;
@@ -8052,7 +8069,8 @@ const hubKolonky = () => `<button data-country="${S.country}" class="hubback" ti
   + [['*', 'Vše'], ...HUB_CATS].map(c => `<button data-hubcat="${c[0]}" class="${S.hubCat === c[0] ? 'on' : ''}">${c[1]}${HUB_N[c[0]] != null ? ` <span class="hq">${HUB_N[c[0]]}</span>` : ''}</button>`).join('');
 const hubTemata = () => HUB_TEMA.length || S.hubTopic ? `<label>Téma <select data-set="hubTopic"><option value="">Všechna</option>${[...new Set([...HUB_TEMA.map(x => x[0]), S.hubTopic].filter(Boolean))].map(w => `<option value="${esc(w)}"${w === S.hubTopic ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>` : '';
 const HUB_DALE = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { HUB_DALE.unobserve(e.target); e.target.click(); } }, {rootMargin:'900px'});
-const HUB_RO = new ResizeObserver(es => requestAnimationFrame(() => { for (const {target:el} of es) if (el.offsetHeight) el.style.gridRowEnd = 'span ' + Math.ceil((el.offsetHeight + 14) / 4); }));
+// (výšku hlásí prohlížeč sám – čtení offsetHeight po každé kartě ho nutilo celou stránku rozmístit pokaždé znovu)
+const HUB_RO = new ResizeObserver(es => requestAnimationFrame(() => { for (const e of es) { const h = e.borderBoxSize?.[0]?.blockSize ?? e.target.offsetHeight; if (h) { const s = 'span ' + Math.ceil((h + 14) / 4); if (e.target.style.gridRowEnd !== s) e.target.style.gridRowEnd = s; } } }));
 // mřížka se jen doplní (nové karty se vloží, zmizelé odeberou) – fotky a vložené posty se při obnovení co pár minut nenačítají znovu
 function hubMrizka(g, karty, jenDalsi) {
   const stare = new Map([...g.children].map(el => [el.dataset.id, el])), chci = new Set(karty.map(k => k[0]));
