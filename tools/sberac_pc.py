@@ -57,8 +57,8 @@ VLAKEN = 8
 ted_ms = lambda: int(time.time() * 1000)  # noqa: E731
 
 # ---------- 🐦👽 posty hráčů (stejná pravidla jako robot: posty_ v robot-apps-script.gs) ----------
-# X a Reddit z veřejného RSS Google Zpráv, Reddit navíc z Upozornění Google (tam je i číslo postu → fotka; adresa RSS je
-# v _soukrome\reddit_rss.txt, na GitHub nepatří), Chosen z veřejné stránky jeho Telegramu (fotky), videa z RSS YouTube (bez kvóty)
+# X a Reddit z veřejného RSS Google Zpráv, r/Brawlstars a X účty Chosen + Brawl Stars navíc z Upozornění Google (tam je i číslo postu
+# → oficiální vložený post: fotka a u X i lajky; adresy RSS jsou v _soukrome\reddit_rss.txt, na GitHub nepatří), Chosen z veřejné stránky jeho Telegramu (fotky), videa z RSS YouTube (bez kvóty)
 REDDIT_RSS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_soukrome", "reddit_rss.txt")
 POSTY_DNU, POSTY_DNU_ZDROJ, POSTY_MAX = 7, 30, 900
 # ⭐ ověřené zdroje (26/12 „brawl chosen, ash brawl a vývojáře“): od nich se bere všechno. Jména a role zná stránka (ZDROJE).
@@ -131,6 +131,22 @@ def _pocet(s):
     return int(float(m[1].replace(",", "")) * {"": 1, "K": 1e3, "M": 1e6}[m[2].upper()]) if m and re.search(r"\d", m[1]) else 0
 
 
+# (26/12 „u X chybí lajky“) z čísla postu na X je vidět i přesný čas; Google Zprávy číslo nemají, ale čas mají na vteřinu stejný → tak se
+# pozná, že jde o tentýž post. POZOR: „32 likes“ v úryvku Upozornění patří cizí odpovědi pod postem, ne postu → nebrat.
+X_ID = re.compile(r"(?:x|twitter)\.com/(\w{1,15})/status(?:es)?/(\d{15,20})")
+X_NAZEV = re.compile(r'(?:.{1,60}? on X: )?["“]\s*(.*?)\s*(?:["”] / X|\.\.\.|…)?$')
+
+
+def _stejny_x(a, b):
+    if abs(a["pub"] - b["pub"]) > 3000:
+        return False
+    if a.get("a") and a.get("a") == b.get("a"):
+        return True
+    k, m = _klic(a["t"]), _klic(b["t"])
+    n = len(os.path.commonprefix([k, m]))
+    return n >= 25 or (n >= 10 and n == min(len(k), len(m)))
+
+
 POSTY_HLASY = re.compile(r"^([\d.,]+[KM]?) votes?, ([\d.,]+[KM]?) comments?\.\s*", re.I)
 _reddit_t = lambda s: re.sub(r" ?: ?r/\w+.*$", "", re.sub(r" ?([:|-] ?(r/\w+|reddit))+\s*$", "", _text(s), flags=re.I), flags=re.I)  # noqa: E731
 
@@ -159,7 +175,16 @@ def posty_z(xml, autor=""):
                                    "l": m(r'<media:starRating count="(\d+)"'), "w": m(r'<media:statistics views="(\d+)"')}))
             continue
         m = re.search(r'<link [^>]*href="([^"]+)"', x)
-        m = m and re.search(r"reddit\.com/r/(\w+)/comments/([0-9a-z]+)", urllib.parse.unquote(html.unescape(m[1])))
+        m = m and urllib.parse.unquote(html.unescape(m[1]))
+        p = m and X_ID.search(m)
+        if p:
+            t, sn = X_NAZEV.match(_text(_tag(x, "title"))), re.sub(r"\s*(\.\.\.|…)$", "", _text(_tag(x, "content")))
+            t = t[1] if t else ""
+            kdo = next((h for h in ZDROJE_X if h.lower() == p[1].lower()), "")
+            out.append(("x:" + p[2], {"z": "x", "t": (sn if not t or _klic(sn).startswith(_klic(t)[:30]) else t)[:400],  # (název je zkrácený, úryvek delší)
+                                      "pub": (int(p[2]) >> 22) + 1288834974657, "x": p[2], **({"a": kdo} if kdo else {})}))
+            continue
+        m = m and re.search(r"reddit\.com/r/(\w+)/comments/([0-9a-z]+)", m)
         if not m:
             continue
         t, sn = _reddit_t(_tag(x, "title")), POSTY_OMACKA.sub("", _text(_tag(x, "content"))).strip()
@@ -686,7 +711,7 @@ class Sberac:
             except Exception as e:  # noqa: BLE001
                 return getattr(e, "code", 0) or 1
 
-        uz, novych, ok, zmena = {e["z"] + _klic(e["t"]): i for i, e in v.items()}, 0, 0, False
+        uz, novych, cisel, ok, zmena = {e["z"] + _klic(e["t"]): i for i, e in v.items()}, 0, 0, 0, False
         with ThreadPoolExecutor(3) as ex:
             for k, xml in zip(rada, ex.map(stahni, rada)):
                 kdy[k[0]] = ted
@@ -699,6 +724,14 @@ class Sberac:
                 skupina = SKUPINY_X.get(k[3], (0, []))[1]
                 for i, e in posty_z(xml, k[3]):
                     kl = _klic(e["t"])
+                    if i.startswith("x:") and i not in v:  # post s číslem: když ho už známe z Google Zpráv, jen se k němu číslo přidá
+                        j = next((j for j, o in v.items() if o["z"] == "x" and (o.get("x") == e["x"] or not o.get("x") and _stejny_x(o, e))), None)
+                        if j:
+                            if not v[j].get("x"):
+                                v[j]["x"], cisel = e["x"], cisel + 1
+                            if e.get("a") and (v[j].get("a") or "?")[0] == "?":
+                                v[j]["a"] = e["a"]
+                            continue
                     if skupina and (i in v or uz.get(e["z"] + kl) in v) and v[i if i in v else uz[e["z"] + kl]].get("a"):
                         e.pop("a")  # autor už je známý přesně
                     elif skupina and not POSTY_SPAT.match(e["t"]) and ted - e["pub"] < doba(e):  # někdo ze skupiny se ozval → hned zjistit kdo
@@ -708,6 +741,10 @@ class Sberac:
                         zmena, _ = zmena or bool(n), v[i].update(n)
                         continue
                     jiny = uz.get(e["z"] + kl)
+                    if not jiny and e["z"] == "x" and not i.startswith("x:"):  # …a opačně: nejdřív přišlo číslo, teď celý text
+                        jiny = next((j for j, o in v.items() if j.startswith("x:") and _stejny_x(o, e)), None)
+                        if jiny and len(e["t"]) > len(v[jiny]["t"]):
+                            v[jiny]["t"], uz[e["z"] + kl], zmena = e["t"], jiny, True
                     if jiny and i.startswith("r:") and jiny in v and not jiny.startswith("r:"):  # stejný post, ale s číslem (= i s fotkou)
                         del v[jiny]
                     elif jiny:
@@ -722,12 +759,12 @@ class Sberac:
         for z in ("x", "reddit"):  # strop, ať soubor neroste (ověřené zdroje zůstávají)
             for i in sorted((i for i, e in v.items() if e["z"] == z and not e.get("a")), key=lambda i: -v[i]["pub"])[POSTY_MAX:]:
                 del v[i]
-        if ok and (novych or (zmena and ted - self.zv.get("posty_at", 0) > 14 * 60e3) or ted - self.zv.get("posty_at", 0) > 30 * 60e3):
+        if ok and (novych or cisel or (zmena and ted - self.zv.get("posty_at", 0) > 14 * 60e3) or ted - self.zv.get("posty_at", 0) > 30 * 60e3):
             n = {z: sum(1 for e in v.values() if e["z"] == z) for z in ("x", "reddit", "tg", "yt")}
             self.na_disk(moje, {"k": "bt_posty", "v": {**v, "_robot": {"at": ted, **n, "kdo": "pc", "tema": posty_tema(v, ted)}}, "t": ted})
             self.zv["posty_at"] = ted
-            if novych:
-                log(f"🐦 posty +{novych} (X {n['x']}, Reddit {n['reddit']}, Telegram {n['tg']}, YouTube {n['yt']}) · kanálů {ok}/{len(rada)}")
+            if novych or cisel:
+                log(f"🐦 posty +{novych}{f', čísel X +{cisel}' if cisel else ''} (X {n['x']}, Reddit {n['reddit']}, Telegram {n['tg']}, YouTube {n['yt']}) · kanálů {ok}/{len(rada)}")
         self.uloz()
 
     # --- 🩺 hlídání všech tří sběračů

@@ -371,7 +371,8 @@ function novinky_(nw, now, t0) {
 
 // 🐦👽 (25/12 „přidej do bugy a leaky i TWITTER a REDDIT“, 26/12 ověřené zdroje) POSTY – po každém sběru grafů, stejná pravidla jako PC (sberac_pc.py)
 // Reddit v listopadu 2026 zrušil RSS i volné čtení a X dává posty jen za peníze → čtou se veřejné kanály pro čtečky: X a Reddit z Google Zpráv,
-// Reddit navíc z Upozornění Google (tam je i číslo postu → fotka; adresa RSS je ve vlastnosti skriptu reddit_rss, víc adres = mezera),
+// r/Brawlstars a X účty Chosen + Brawl Stars navíc z Upozornění Google (tam je i číslo postu → oficiální vložený post: fotka a u X i lajky;
+// adresy RSS jsou ve vlastnosti skriptu reddit_rss, víc adres = mezera),
 // Chosen z veřejné stránky jeho Telegramu (fotky), videa ověřených kanálů z RSS YouTube (bez kvóty).
 // Zapisuje se do s_bt_posty__github-action.json (soubor zakládá PC nebo stránka); co z toho je zajímavé, vybírá stránka.
 const POSTY_DNU = 7, POSTY_DNU_ZDROJ = 30, POSTY_MAX = 900;
@@ -418,6 +419,16 @@ const POSTY_OMACKA = /(\S+ · )?\S+ Open\. Upvote .*$|\S+ subscribers in the \w+
 const tag_ = (x, t) => (x.match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')) || [])[1] || '';
 const pocet_ = s => { const m = String(s || '').match(/^([\d.,]+)([KM]?)/i); return m && /\d/.test(m[1]) ? Math.trunc(parseFloat(m[1].replace(/,/g, '')) * ({K: 1e3, M: 1e6}[m[2].toUpperCase()] || 1)) : 0; };
 const redditT_ = s => text_(s).replace(/ ?([:|-] ?(r\/\w+|reddit))+\s*$/i, '').replace(/ ?: ?r\/\w+.*$/i, '');
+// (26/12 „u X chybí lajky“) z čísla postu na X je vidět i přesný čas; Google Zprávy číslo nemají, ale čas mají na vteřinu stejný → tak se
+// pozná, že jde o tentýž post. POZOR: „32 likes“ v úryvku Upozornění patří cizí odpovědi pod postem, ne postu → nebrat.
+const X_ID = /(?:x|twitter)\.com\/(\w{1,15})\/status(?:es)?\/(\d{15,20})/, X_NAZEV = /^(?:.{1,60}? on X: )?["“]\s*(.*?)\s*(?:["”] \/ X|\.\.\.|…)?$/;
+const klic_ = t => t.toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 60);
+function stejnyX_(a, b) {
+  if (Math.abs(a.pub - b.pub) > 3000) return false;
+  if (a.a && a.a === b.a) return true;
+  const k = klic_(a.t), m = klic_(b.t); let n = 0; while (n < k.length && n < m.length && k[n] === m[n]) n++;
+  return n >= 25 || (n >= 10 && n === Math.min(k.length, m.length));
+}
 function postyZ_(xml, autor) { // jedna odpověď (RSS Google Zpráv / Atom Upozornění / Atom YouTube / stránka Telegramu) → [{id, z, t, pub…}]
   const out = [], red = [], a = autor ? {a: autor} : {}, holy = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   for (const x of xml.match(/<item>[\s\S]*?<\/item>/g) || []) {
@@ -429,7 +440,14 @@ function postyZ_(xml, autor) { // jedna odpověď (RSS Google Zpráv / Atom Upoz
     const y = tag_(x, 'yt:videoId').trim();
     if (/^[\w-]{11}$/.test(y)) { const m = r => +(x.match(r) || [])[1] || 0;
       out.push({id: 'y:' + y, z: 'yt', t: text_(tag_(x, 'title')).slice(0, 300), pub: Date.parse(tag_(x, 'published')), ...a, l: m(/<media:starRating count="(\d+)"/), w: m(/<media:statistics views="(\d+)"/)}); continue; }
-    let m; try { m = decodeURIComponent(text_((x.match(/<link [^>]*href="([^"]+)"/) || [])[1])).match(/reddit\.com\/r\/(\w+)\/comments\/([0-9a-z]+)/); } catch (e) {} if (!m) continue;
+    let m = text_((x.match(/<link [^>]*href="([^"]+)"/) || [])[1]); try { m = decodeURIComponent(m); } catch (e) {}
+    const px = m.match(X_ID);
+    if (px) {
+      const nz = (text_(tag_(x, 'title')).match(X_NAZEV) || [])[1] || '', sn = text_(tag_(x, 'content')).replace(/\s*(\.\.\.|…)$/, ''), kdo = Object.keys(ZDROJE_X).find(h => h.toLowerCase() === px[1].toLowerCase());
+      out.push({id: 'x:' + px[2], z: 'x', t: (!nz || klic_(sn).startsWith(klic_(nz).slice(0, 30)) ? sn : nz).slice(0, 400), // (název je zkrácený, úryvek delší)
+        pub: Math.floor(Number(px[2]) / 4194304) + 1288834974657, x: px[2], ...(kdo ? {a: kdo} : {})}); continue;
+    }
+    m = m.match(/reddit\.com\/r\/(\w+)\/comments\/([0-9a-z]+)/); if (!m) continue;
     const t = redditT_(tag_(x, 'title')), e = {id: `r:${m[1]}:${m[2]}`, z: 'reddit', t: t.slice(0, 400)};
     let sn = text_(tag_(x, 'content')).replace(POSTY_OMACKA, '').trim(); const h = sn.match(/^([\d.,]+[KM]?) votes?, ([\d.,]+[KM]?) comments?\.\s*/i);
     if (h) { e.l = pocet_(h[1]); e.c = pocet_(h[2]); sn = sn.slice(h[0].length); }
@@ -452,7 +470,7 @@ function posty_() {
   if (!fid) { const f = robotFile_(folder_(), 'bt_posty'); if (!f) { console.log('🐦 chybí s_bt_posty__github-action.json – založí ho sběrač na PC'); return; } fid = f.getId(); c.put('posty_id', fid, 21600); }
   const doc = dGetAll_([fid])[0];
   if (!doc) { c.remove('posty_id'); return; }
-  const v = doc.v || {}, doba = e => (e.a ? POSTY_DNU_ZDROJ : POSTY_DNU) * 24 * H, klic = t => t.toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 60), uz = {};
+  const v = doc.v || {}, doba = e => (e.a ? POSTY_DNU_ZDROJ : POSTY_DNU) * 24 * H, klic = klic_, uz = {};
   for (const id in v) if (id[0] !== '_') { if (now - v[id].pub >= doba(v[id])) delete v[id]; else uz[v[id].z + klic(v[id].t)] = id; }
   let kdy = {}; try { kdy = JSON.parse(p.getProperty('posty_kdy') || '{}'); } catch (e) {}
   const reddit = (p.getProperty('reddit_rss') || '').split(/\s+/).filter(u => /^https:\/\/www\.google\.[a-z.]+\/alerts\/feeds\//.test(u));
@@ -460,7 +478,7 @@ function posty_() {
     .sort((a, b) => (now - (kdy[b[0]] || 0)) / b[1] - (now - (kdy[a[0]] || 0)) / a[1]).filter((zprav => k => k[0].slice(0, 3) !== 'gn:' || zprav++ < 14)(0)); // z Google Zpráv nejvýš 14 najednou, nejdřív nejdéle nečtené
   if (!rada.length) return;
   const res = fetchAll_(rada.map(k => ({url: k[2], muteHttpExceptions: true, timeoutSeconds: 20})), 6);
-  let ok = 0, novych = 0;
+  let ok = 0, novych = 0, cisel = 0;
   res.forEach((r, i) => {
     const k = rada[i], kod = r.getResponseCode(); kdy[k[0]] = now;
     if (kod !== 200) { console.log('🐦 kanál neodpověděl:', k[0].slice(0, 6), kod); if (k[0].slice(0, 3) === 'gn:' && (kod === 429 || kod === 503)) kdy.stop = now + 55 * 60e3; return; }
@@ -468,10 +486,18 @@ function posty_() {
     const skupina = SKUPINY_X[k[3]];
     for (const e of postyZ_(r.getContentText(), k[3])) {
       const {id, ...x} = e, kl = klic(x.t), znam = v[id] || v[uz[x.z + kl]];
+      if (/^x:/.test(id) && !v[id]) { // post s číslem: když ho už známe z Google Zpráv, jen se k němu číslo přidá
+        const j = Object.keys(v).find(j => j[0] !== '_' && v[j].z === 'x' && (v[j].x === x.x || (!v[j].x && stejnyX_(v[j], x))));
+        if (j) { if (!v[j].x) { v[j].x = x.x; cisel++; } if (x.a && (v[j].a || '?')[0] === '?') v[j].a = x.a; continue; }
+      }
       if (skupina && znam && znam.a) delete x.a; // autor už je známý přesně
       else if (skupina && !POSTY_SPAT.test(x.t) && now - x.pub < doba(x)) skupina[1].forEach(h => { kdy['gn:@' + h] = 0; }); // někdo ze skupiny se ozval → příště hned zjistit kdo
       if (v[id]) { for (const q of ['l', 'c', 'w', 'f', 'a']) if (x[q]) v[id][q] = x[q]; continue; } // známý post: jen čerstvé lajky, zhlédnutí, fotka
-      const jiny = uz[x.z + kl];
+      let jiny = uz[x.z + kl];
+      if (!jiny && x.z === 'x' && !/^x:/.test(id)) { // …a opačně: nejdřív přišlo číslo, teď celý text
+        jiny = Object.keys(v).find(j => /^x:/.test(j) && stejnyX_(v[j], x));
+        if (jiny && x.t.length > v[jiny].t.length) { v[jiny].t = x.t; uz[x.z + kl] = jiny; }
+      }
       if (jiny && /^r:/.test(id) && v[jiny] && !/^r:/.test(jiny)) delete v[jiny]; // stejný post, ale s číslem (= i s fotkou)
       else if (jiny) { if (x.a && v[jiny] && (v[jiny].a || '?')[0] === '?') v[jiny].a = x.a; continue; }
       if (kl.length < 8 || !(now - x.pub < doba(x)) || POSTY_SPAT.test(x.t) || POSTY_18.test(x.t)) continue;
@@ -485,7 +511,7 @@ function posty_() {
   v._robot = {at: now, ...n, tema: postyTema_(v, now)};
   if (!dPutAll_([{id: fid, doc: {k: 'bt_posty', v, t: now}}])[0]) { c.remove('posty_id'); return; }
   p.setProperty('b_posty', String(now));
-  console.log(`🐦 posty: +${novych} (celkem X ${n.x}, Reddit ${n.reddit}, Telegram ${n.tg}, YouTube ${n.yt}), kanálů ${ok}/${rada.length}, ${Math.round((Date.now() - now) / 1000)} s`);
+  console.log(`🐦 posty: +${novych}, čísel X +${cisel} (celkem X ${n.x}, Reddit ${n.reddit}, Telegram ${n.tg}, YouTube ${n.yt}), kanálů ${ok}/${rada.length}, ${Math.round((Date.now() - now) / 1000)} s`);
 }
 
 // 📈 Sběr grafů (spouštěč co 30 min)
