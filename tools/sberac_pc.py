@@ -5,7 +5,7 @@ a 13 000 starších videí z uložených kanálů se neměřilo nikdy. Tenhle sb
   📈 co 30 min změří všechna videa, která už mají být změřená znovu (pravidla společná s GitHubem: hist.py)
   🔔 co 10 min nová videa 📌 kanálů z RSS, co 4 h všech sledovaných kanálů + nejnovější videa hledáním podle místního času
      – jen když tohle zrovna nedělá robot na Googlu
-  🐦👽 co hodinu posty hráčů z X (Twitteru) a Redditu do „Bugy & leaky“ – jen když je nestáhl robot
+  🐦👽 co 5 min posty z X, Redditu, Telegramu Chosena a videa ověřených kanálů do „Bugy & leaky“ (postupně, ať Google neodmítne)
   🩺 hlídá všechny tři sběrače; když některý dlouho stojí, pípne mobil
 Když robot na Googlu jede, PC jen doměří to, co nestihl.
 
@@ -57,17 +57,51 @@ VLAKEN = 8
 ted_ms = lambda: int(time.time() * 1000)  # noqa: E731
 
 # ---------- 🐦👽 posty hráčů (stejná pravidla jako robot: posty_ v robot-apps-script.gs) ----------
-# X z veřejného RSS Google Zpráv, Reddit z Upozornění Google (adresa RSS v _soukrome\reddit_rss.txt, na GitHub nepatří)
+# X a Reddit z veřejného RSS Google Zpráv, Reddit navíc z Upozornění Google (tam je i číslo postu → fotka; adresa RSS je
+# v _soukrome\reddit_rss.txt, na GitHub nepatří), Chosen z veřejné stránky jeho Telegramu (fotky), videa z RSS YouTube (bez kvóty)
 REDDIT_RSS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_soukrome", "reddit_rss.txt")
-POSTY_DNU = 7
-POSTY_X = ['"brawl stars" site:x.com when:1d', 'brawlstars site:x.com when:1d',
-           '"brawl stars" (found OR noticed OR hidden OR secret OR "easter egg" OR teaser OR hint) site:x.com when:2d',
-           '"brawl stars" (leak OR leaked OR "sneak peek" OR collab OR "brawl talk") site:x.com when:2d',
-           '"brawl stars" (bug OR glitch OR broken OR exploit) site:x.com when:2d',
-           '"brawl stars" ("qr code" OR puzzle OR event OR free) site:x.com when:2d',
-           '("бравл старс" OR ブロスタ OR 브롤스타즈) site:x.com when:1d']
-POSTY_SPAT = re.compile(r"^(.{1,70} \(@\w+\)( on X)?|(reposts|replies|media|posts|likes) by .*|.* reposted|.* - search)$", re.I)
+POSTY_DNU, POSTY_DNU_ZDROJ, POSTY_MAX = 7, 30, 900
+# ⭐ ověřené zdroje (26/12 „brawl chosen, ash brawl a vývojáře“): od nich se bere všechno. Jména a role zná stránka (ZDROJE).
+# „Nevyřazuj účty, co napsaly před 2 lety“ (26/12): tichý vývojář je nejcennější, když se ozve → hlídají se pořád, celá skupina
+# jedním dotazem (nejvýš 5 jmen – při víc jménech Google přestane řadit podle času); kdo přesně psal, řekne hned potom jeho vlastní kanál.
+# @Frank_Supercell je dnes parodie, Frank píše jako FTMKeienburg.
+SKUPINY_X = {"?dev": (10, ["Dani_Supercell", "Paula_Supercell", "MarzioBaca", "FTMKeienburg", "AJfromBrawl"]),
+             "?tvurce": (20, ["AshBrawlStars", "AshBS_", "KairosTime_YT", "Lex_YouTube", "SpenLC"])}
+ZDROJE_X = {"BrawlStars": 10, "BrawlNetworkX": 15, "Ark_BrawlStars": 60, "zeleph_bs": 60, **{h: 120 for _, s in SKUPINY_X.values() for h in s}}
+ZDROJE_YT = ["UC0zi-7Zx7WUlQrDsJo88TQw", "UC874WmmCVtIwTG4gQbWHKUQ", "UCooVYzDxdwTtGYAkcPmOgOw", "UCmG2EhfOwSjpPMX4LjGY__A",
+             "UCsuS8BRN4y6_QoBvAqTtSSg", "UCUZks0tPvD_ZbNwtBzyR_JQ", "UC4yh9rj_cPT77it63N14HQg", "UCcvJdy945lh9KNQnW2yr_0A"]
+POSTY_Q = [('"brawl stars" site:x.com when:1d', 15), ('site:reddit.com/r/Brawlstars when:1d', 15), ('brawlstars site:x.com when:1d', 40),
+           ('"brawl stars" (found OR noticed OR hidden OR secret OR "easter egg" OR teaser OR hint) site:x.com when:2d', 40),
+           ('"brawl stars" (leak OR leaked OR "sneak peek" OR collab OR "brawl talk") site:x.com when:2d', 40),
+           ('"brawl stars" (bug OR glitch OR broken OR exploit) site:x.com when:2d', 40),
+           ('"brawl stars" ("qr code" OR puzzle OR event OR free) site:x.com when:2d', 60),
+           ('("бравл старс" OR ブロスタ OR 브롤스타즈) site:x.com when:1d', 60)]
+POSTY_SPAT = re.compile(r"^(.{1,70} \(@\w+\)( on X)?|(reposts|replies|media|posts|likes) by .*|.* reposted|.* - search|(r/)?brawl ?stars)$", re.I)
 POSTY_18 = re.compile(r"fetish|nsfw|\br ?34\b|rule ?34|hentai|\bporn|onlyfans|🔞|impregnat|lewd", re.I)
+OBECNY_TAG = re.compile(r"^(brawl_?stars?\w*|brawl|shorts?|supercell|gaming|games?|viral|fyp|bs|esports?|mobilegame\w*)$")
+
+
+def posty_tema(v, ted):
+    """Hashtagy, které teď používají ověřené zdroje (#Brawlidays…) → podle nich se hledají i posty bez slov „Brawl Stars“"""
+    n = {}
+    for e in v.values():
+        if e.get("a") and ted - e["pub"] < 10 * 24 * H:
+            for h in {x.lower() for x in re.findall(r"#(\w{4,30})", e["t"] + " " + e.get("sn", ""))}:
+                if not OBECNY_TAG.match(h):
+                    n[h] = n.get(h, 0) + 1
+    return sorted(sorted(n), key=lambda h: -n[h])[:5]
+
+
+def posty_kanaly(tema, reddit):
+    """[(klíč, po kolika minutách, adresa, autor)] – gn: = Google Zprávy (ty se dávkují)"""
+    gn = lambda q: "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"})
+    k = [("tg:brawlnetworkx", 5, "https://t.me/s/brawlnetworkx", "BrawlNetworkX")]
+    k += [(f"al:{i}", 5, u, "") for i, u in enumerate(reddit)]
+    k += [("yt:" + c, 15, "https://www.youtube.com/feeds/videos.xml?channel_id=" + c, c) for c in ZDROJE_YT]
+    k += [("gn:" + s, m, gn(" OR ".join("site:x.com/" + h for h in l) + " when:30d"), s) for s, (m, l) in SKUPINY_X.items()]
+    k += [("gn:@" + h, m, gn(f"site:x.com/{h} when:14d"), h) for h, m in ZDROJE_X.items()]
+    k += [(f"gn:{i}", m, gn(q), "") for i, (q, m) in enumerate(POSTY_Q)]
+    return k + [("gn:tema", 15, gn("(" + " OR ".join(f'"{h}"' for h in [*tema, "starr park"]) + ") site:x.com when:1d"), "")]
 
 
 def _text(s):
@@ -82,30 +116,73 @@ def _tag(x, t):
     return m[1] if m else ""
 
 
+# (26/12) Upozornění Google: první dávka je bez data (rok 1970) a občas přijde i dávno starý post → stáří hlídá pořadové číslo postu
+# (Reddit jich přidá asi 1,4 milionu denně; nejnovější v kanálu = jeho datum, nebo teď). Z úryvku se maže omáčka stránky.
+REDDIT_DENNE = 1.4e6
+POSTY_OMACKA = re.compile(r"(\S+ · )?\S+ Open\. Upvote .*$|\S+ subscribers in the \w+ community\..*$|This video cannot be played\.( \.\.\.)?", re.I)
+
+
 def _klic(t):
     return re.sub(r"[\W_]+", "", re.sub(r"https?://\S+", "", t.lower()))[:60]
 
 
-def posty_z(xml):
-    """Jedna odpověď (RSS Google Zpráv / Atom Upozornění) → [(id, záznam)]"""
-    out = []
+def _pocet(s):
+    m = re.match(r"([\d.,]+)([KM]?)", s or "", re.I)
+    return int(float(m[1].replace(",", "")) * {"": 1, "K": 1e3, "M": 1e6}[m[2].upper()]) if m and re.search(r"\d", m[1]) else 0
+
+
+POSTY_HLASY = re.compile(r"^([\d.,]+[KM]?) votes?, ([\d.,]+[KM]?) comments?\.\s*", re.I)
+_reddit_t = lambda s: re.sub(r" ?: ?r/\w+.*$", "", re.sub(r" ?([:|-] ?(r/\w+|reddit))+\s*$", "", _text(s), flags=re.I), flags=re.I)  # noqa: E731
+
+
+def posty_z(xml, autor=""):
+    """Jedna odpověď (RSS Google Zpráv / Atom Upozornění / Atom YouTube / stránka Telegramu) → [(id, záznam)]"""
+    out, a = [], {"a": autor} if autor else {}
     for x in re.findall(r"<item>.*?</item>", xml, re.S):
-        i = _tag(x, "guid").strip()
-        if not re.fullmatch(r"[\w-]{20,400}", i) or not re.search(r'<source url="https://(www\.)?(x|twitter)\.com', x):
+        i, s = _tag(x, "guid").strip(), re.search(r'<source url="https://(?:www\.)?(x|twitter|reddit)\.com', x)
+        if not s or not re.fullmatch(r"[\w-]{20,400}", i):
             continue
         try:
             pub = int(parsedate_to_datetime(_tag(x, "pubDate")).timestamp() * 1000)
         except Exception:  # noqa: BLE001
             continue
-        out.append((i, {"z": "x", "t": re.sub(r" - X$", "", _text(_tag(x, "title")))[:400], "pub": pub}))
+        if s[1] == "reddit":
+            out.append((i, {"z": "reddit", "t": _reddit_t(_tag(x, "title"))[:400], "pub": pub}))
+        else:
+            out.append((i, {"z": "x", "t": re.sub(r" - X$", "", _text(_tag(x, "title")))[:400], "pub": pub, **a}))
+    red = []
     for x in re.findall(r"<entry>.*?</entry>", xml, re.S):
-        m = re.search(r'<link [^>]*href="([^"]+)"', x)
-        m = m and re.search(r"reddit\.com/r/(\w+)/comments/(\w+)", urllib.parse.unquote(html.unescape(m[1])))
-        pub = hist.cas_ms(_tag(x, "published"))
-        if not m or not pub:
+        y = _tag(x, "yt:videoId").strip()
+        if re.fullmatch(r"[\w-]{11}", y):
+            m = lambda r: int((re.search(r, x) or [0, 0])[1])  # noqa: E731,B023
+            out.append(("y:" + y, {"z": "yt", "t": _text(_tag(x, "title"))[:300], "pub": hist.cas_ms(_tag(x, "published")), **a,
+                                   "l": m(r'<media:starRating count="(\d+)"'), "w": m(r'<media:statistics views="(\d+)"')}))
             continue
-        t = re.sub(r" ?: ?r/\w+.*$", "", re.sub(r" ?([:|-] ?(r/\w+|reddit))+\s*$", "", _text(_tag(x, "title")), flags=re.I), flags=re.I)
-        out.append((f"r:{m[1]}:{m[2]}", {"z": "reddit", "t": t[:400], "pub": pub, "sn": _text(_tag(x, "content"))[:300]}))
+        m = re.search(r'<link [^>]*href="([^"]+)"', x)
+        m = m and re.search(r"reddit\.com/r/(\w+)/comments/([0-9a-z]+)", urllib.parse.unquote(html.unescape(m[1])))
+        if not m:
+            continue
+        t, sn = _reddit_t(_tag(x, "title")), POSTY_OMACKA.sub("", _text(_tag(x, "content"))).strip()
+        e, h = {"z": "reddit", "t": t[:400]}, POSTY_HLASY.match(sn)
+        if h:
+            e["l"], e["c"], sn = _pocet(h[1]), _pocet(h[2]), sn[h.end():]
+        holy = lambda s: re.sub(r"[\W_]+", "", s.lower())  # noqa: E731
+        if sn and not holy(t).startswith(holy(sn)):  # (jen zopakovaný název ne)
+            e["sn"] = sn[:300]
+        red.append((int(m[2], 36), f"r:{m[1]}:{m[2]}", hist.cas_ms(_tag(x, "published")), e))
+    if red:
+        n0, _, d0, _ = max(red, key=lambda e: e[0])
+        for n, i, d, e in red:
+            odhad = int((d0 or ted_ms()) - (n0 - n) / REDDIT_DENNE * 24 * H)
+            out.append((i, {**e, "pub": min(d or odhad, odhad)}))
+    for x in re.split(r'(?=<div class="tgme_widget_message_wrap)', xml)[1:]:
+        i, d = re.search(r'data-post="(\w+)/(\d+)"', x), re.search(r'<time datetime="([^"]+)"', x)
+        t = _text(re.sub(r"<br ?/?>", " ", (re.search(r'class="tgme_widget_message_text[^>]*>(.*?)</div>', x, re.S) or ["", ""])[1]))
+        if not i or not d or not t:
+            continue
+        f = re.search(r"tgme_widget_message_(?:photo|video|roundvideo)_(?:wrap|thumb)[^>]*background-image:url\('(https://[^']+)'\)", x)
+        w = re.search(r'tgme_widget_message_views">([^<]+)<', x)
+        out.append((f"t:{i[1]}:{i[2]}", {"z": "tg", "t": t[:400], "pub": hist.cas_ms(d[1]), **a, "w": _pocet(w and w[1]), **({"f": f[1]} if f else {})}))
     return out
 
 
@@ -581,51 +658,77 @@ class Sberac:
                     pridano += 1
         return kolik, pridano
 
-    # --- 🐦👽 posty hráčů z X a Redditu (když je do 100 min stáhl robot, nedělá se nic)
+    # --- 🐦👽 posty: každých 5 min to, co je na řadě (z Google Zpráv nejvýš 3 dotazy; když odmítne, půl hodiny pauza)
     def posty(self):
         ted, cil = ted_ms(), os.path.join(SLOZKA, "s_bt_posty__github-action.json")
         if not os.path.exists(cil):  # robot si soubor založit nesmí → připravit mu ho
             self.na_disk(cil, {"k": "bt_posty", "v": {}, "t": 0})
-        robot = (((self.nacti(cil) or {}).get("v") or {}).get("_robot") or {}).get("at", 0)
-        if ted - max(robot, self.zv.get("posty_at", 0)) < 100 * 60e3:
-            return
-        adresy = ["https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "en-US", "gl": "US", "ceid": "US:en"}) for q in POSTY_X]
+        moje = os.path.join(SLOZKA, "s_bt_posty__pc.json")
+        doba = lambda e: (POSTY_DNU_ZDROJ if e.get("a") else POSTY_DNU) * 24 * H  # noqa: E731
+        v = {i: e for i, e in ((self.nacti(moje) or {}).get("v") or {}).items() if i[0] != "_" and ted - e["pub"] < doba(e)}
         try:
             with open(REDDIT_RSS, encoding="utf-8-sig") as f:
-                adresy += [u for u in f.read().split() if re.match(r"https://www\.google\.[a-z.]+/alerts/feeds/", u)]
+                reddit = [u for u in f.read().split() if re.match(r"https://www\.google\.[a-z.]+/alerts/feeds/", u)]
         except OSError:
-            pass
+            reddit = []
+        tema, kdy = posty_tema(v, ted), self.zv.setdefault("posty_kdy", {})
+        rada = sorted(((ted - kdy.get(k[0], 0)) / (k[1] * 60e3), k) for k in posty_kanaly(tema, reddit))
+        rada = [k for p, k in reversed(rada) if p >= .97]
+        zpravy = [] if ted < self.zv.get("posty_stop", 0) else [k for k in rada if k[0].startswith("gn:")][:3]
+        rada = [k for k in rada if not k[0].startswith("gn:")][:8] + zpravy
+        if not rada:
+            return
 
-        def stahni(u):
+        def stahni(k):
             try:
-                with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; feed-reader)"}), timeout=20) as r:
+                with urllib.request.urlopen(urllib.request.Request(k[2], headers={"User-Agent": "Mozilla/5.0 (compatible; feed-reader)"}), timeout=20) as r:
                     return r.read().decode("utf-8", "replace")
-            except Exception:  # noqa: BLE001
-                return None
+            except Exception as e:  # noqa: BLE001
+                return getattr(e, "code", 0) or 1
 
-        moje = os.path.join(SLOZKA, "s_bt_posty__pc.json")
-        v = {i: e for i, e in ((self.nacti(moje) or {}).get("v") or {}).items() if i[0] != "_" and ted - e["pub"] < POSTY_DNU * 24 * H}
-        uz, novych, ok = {e["z"] + _klic(e["t"]) for e in v.values()}, 0, 0
+        uz, novych, ok, zmena = {e["z"] + _klic(e["t"]): i for i, e in v.items()}, 0, 0, False
         with ThreadPoolExecutor(3) as ex:
-            for xml in ex.map(stahni, adresy):
-                if xml is None:
+            for k, xml in zip(rada, ex.map(stahni, rada)):
+                kdy[k[0]] = ted
+                if isinstance(xml, int):
+                    if k[0].startswith("gn:") and xml in (429, 503):
+                        self.zv["posty_stop"] = ted + 30 * 60e3
+                        log("🐦 Google Zprávy chtějí pauzu (30 min)")
                     continue
                 ok += 1
-                for i, e in posty_z(xml):
-                    k = _klic(e["t"])
-                    if i in v or len(k) < 8 or ted - e["pub"] >= POSTY_DNU * 24 * H or e["z"] + k in uz or POSTY_SPAT.match(e["t"]) or POSTY_18.search(e["t"]):
+                skupina = SKUPINY_X.get(k[3], (0, []))[1]
+                for i, e in posty_z(xml, k[3]):
+                    kl = _klic(e["t"])
+                    if skupina and (i in v or uz.get(e["z"] + kl) in v) and v[i if i in v else uz[e["z"] + kl]].get("a"):
+                        e.pop("a")  # autor už je známý přesně
+                    elif skupina and not POSTY_SPAT.match(e["t"]) and ted - e["pub"] < doba(e):  # někdo ze skupiny se ozval → hned zjistit kdo
+                        kdy.update({"gn:@" + h: 0 for h in skupina})
+                    if i in v:  # známý post: jen čerstvé lajky, zhlédnutí, fotka, autor
+                        n = {p: e[p] for p in ("l", "c", "w", "f", "a") if e.get(p) and e[p] != v[i].get(p)}
+                        zmena, _ = zmena or bool(n), v[i].update(n)
                         continue
-                    uz.add(e["z"] + k)
+                    jiny = uz.get(e["z"] + kl)
+                    if jiny and i.startswith("r:") and jiny in v and not jiny.startswith("r:"):  # stejný post, ale s číslem (= i s fotkou)
+                        del v[jiny]
+                    elif jiny:
+                        if e.get("a") and jiny in v and (v[jiny].get("a") or "?")[0] == "?":
+                            v[jiny]["a"] = e["a"]
+                        continue
+                    if len(kl) < 8 or ted - e["pub"] >= doba(e) or POSTY_SPAT.match(e["t"]) or POSTY_18.search(e["t"]):
+                        continue
+                    uz[e["z"] + kl] = i
                     v[i] = e
                     novych += 1
-        if not ok:
-            raise RuntimeError("Google Zprávy neodpovídají")
-        n = {z: sum(1 for e in v.values() if e["z"] == z) for z in ("x", "reddit")}
-        v["_robot"] = {"at": ted, **n, "kdo": "pc"}
-        self.na_disk(moje, {"k": "bt_posty", "v": v, "t": ted})
-        self.zv["posty_at"] = ted
+        for z in ("x", "reddit"):  # strop, ať soubor neroste (ověřené zdroje zůstávají)
+            for i in sorted((i for i, e in v.items() if e["z"] == z and not e.get("a")), key=lambda i: -v[i]["pub"])[POSTY_MAX:]:
+                del v[i]
+        if ok and (novych or (zmena and ted - self.zv.get("posty_at", 0) > 14 * 60e3) or ted - self.zv.get("posty_at", 0) > 30 * 60e3):
+            n = {z: sum(1 for e in v.values() if e["z"] == z) for z in ("x", "reddit", "tg", "yt")}
+            self.na_disk(moje, {"k": "bt_posty", "v": {**v, "_robot": {"at": ted, **n, "kdo": "pc", "tema": posty_tema(v, ted)}}, "t": ted})
+            self.zv["posty_at"] = ted
+            if novych:
+                log(f"🐦 posty +{novych} (X {n['x']}, Reddit {n['reddit']}, Telegram {n['tg']}, YouTube {n['yt']}) · kanálů {ok}/{len(rada)}")
         self.uloz()
-        log(f"🐦 posty hráčů +{novych} (X {n['x']}, Reddit {n['reddit']}) · kanálů {ok}/{len(adresy)}")
 
     # --- 🩺 hlídání všech tří sběračů
     def hlidej(self):
@@ -675,7 +778,7 @@ def smycka():
     s = Sberac()
     s.tep()
     dalsi = {"zvonecek": time.time() + 5, "sber": time.time() + 20, "posty": time.time() + 90, "hlidej": time.time() + 600}
-    kazdych = {"zvonecek": ZVON_S, "sber": SBER_S, "posty": 20 * 60, "hlidej": 3 * 3600}
+    kazdych = {"zvonecek": ZVON_S, "sber": SBER_S, "posty": 5 * 60, "hlidej": 3 * 3600}
     while True:
         for co in ("zvonecek", "sber", "posty", "hlidej"):
             if time.time() < dalsi[co]:
