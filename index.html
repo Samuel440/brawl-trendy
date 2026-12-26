@@ -1295,7 +1295,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$|posty$)/;
-const APP_VERSION = '2026-12-26.231';
+const APP_VERSION = '2026-12-26.232';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -2486,7 +2486,7 @@ async function addChannel(c, input) {
   if (!ch) throw new Error(`Kanál „${s}“ jsem na YouTube nenašel.`);
   const db = ls(chKey(c.id), {});
   db[ch.id] = {...(db[ch.id] || {ids:[], views:0}), name:ch.snippet.title, manual:true, mAt:Date.now()};
-  ss(chKey(c.id), db); TERMS = null;
+  ss(chKey(c.id), db); termsZnovu();
   logEvent(`📌 začal sledovat kanál ${ch.snippet.title} (${c.name})`);
   return ch.snippet.title;
 }
@@ -2534,7 +2534,7 @@ function removeChannel(c, id) {
   const db = ls(chKey(c.id), {});
   // záznam zůstane s manual:false a časem – při sloučení s ostatními se kanál nevrátí zpátky
   if (db[id]) { db[id].manual = false; db[id].mAt = Date.now(); logEvent(`✖ přestal sledovat kanál ${db[id].name || id} (${c.name})`); }
-  ss(chKey(c.id), db); TERMS = null;
+  ss(chKey(c.id), db); termsZnovu();
 }
 // kdy se který kanál naposled kontroloval (jen v paměti): prvních 60 + ruční pokaždé, ostatní nejvýš co 6 h – šetří dotazy
 const CHPOLL = {};
@@ -2900,20 +2900,37 @@ async function refreshLight(c, p, set, kanaly = true, pozadi = false) { // kanal
 // ---------- Slova Brawl sezóny ----------
 // Kanály, které točí jen Brawl (3+ Brawl videa), používají u updatů stejné názvy (např. „coffin boxy“).
 // Slovo, které píše víc takových kanálů a nevyskytuje se u videí z jiných her, bereme jako důkaz Brawl Stars.
-var TERMS = null, TERMS_AT = 0, TERMS_STALE = false;
+// ⚡ (26/12 „laguje to“) velké výpočty přes všechna videa (slova sezóny, obvyklá zhlédnutí kanálů) se dělají PO KOUSCÍCH na pozadí
+// a stránka zatím používá poslední hotový výsledek – dřív po každé synchronizaci zasekly stránku až na 2–3 s.
+async function poKouskach(gen) {
+  let t0 = performance.now();
+  while (!gen.next().done) if (performance.now() - t0 > 10) { do await new Promise(r => setTimeout(r, 25)); while (Date.now() - LAST_SCROLL < 300); t0 = performance.now(); }
+}
+var TERMS = null, TERMS_AT = 0, TERMS_STALE = false, TERMS_BEZI = false;
+const termsZnovu = () => { TERMS_STALE = true; TERMS_AT = 0; }; // spočítat znovu při nejbližší příležitosti
 const GENERIC = new Set(('new free update season event skin skins box boxes challenge noob best live stream part games mobile epic insane funny rank ranked trophies trophy push legendary mythic rare hack glitch secret tips tricks broken account gems opening shop deal deals offer part1 part2 '+
   'nuovo nuova nuovi gratis aggiornamento stagione evento sfida neue neuer neues kostenlos saison nouveau nouvelle gratuit saison nuevo nueva gratis temporada novo nova grátis temporada nowy nowa darmo sezon новый новая новые бесплатно сезон обновление yeni bedava sezon baru gratis '+
   // obyčejná slova, která píšou i Brawl kanály u jiných her – nesmí se brát jako „slovo sezóny“ (Holdik: „топ 1 мира“ u CS:GO)
   'мира мир мире топ игре игра игры лучший лучшие самый самая день дня часа против всех кто что если когда почему '+
   'світу світі гра грі найкращий mondo mundo welt monde świata dünya world mundial record rekord').split(/\s+/));
 function brawlTerms() {
-  if (TERMS && !(TERMS_STALE && Date.now() - TERMS_AT > 10 * 60e3)) return TERMS;
-  TERMS_AT = Date.now(); TERMS_STALE = false;
+  // výsledek z minula (toto zařízení) → ani první vykreslení na nic nečeká
+  if (!TERMS) try { const l = JSON.parse(localStorage.getItem('bt_terms') || '[]'); if (l.length) { TERMS = new Map(l); termsZnovu(); } } catch {}
+  if (!TERMS) { for (const _ of termsKroky()); return TERMS; }
+  if (TERMS_STALE && !TERMS_BEZI && (!TERMS.size || Date.now() - TERMS_AT > 10 * 60e3)) {
+    TERMS_BEZI = true; const bylo = TERMS.size;
+    poKouskach(termsKroky()).then(() => { if (!bylo && TERMS.size) calmRerender(); }).catch(e => console.warn('slova sezóny', e)).finally(() => { TERMS_BEZI = false; });
+  }
+  return TERMS;
+}
+function* termsKroky() {
+  TERMS_AT = Date.now(); TERMS_STALE = false; let n = 0;
   const brawlCh = new Map(), other = new Map();
   const add = (m, w, ch) => { const s = m.get(w) || new Set(); s.add(ch); m.set(w, s); };
   for (const c of COUNTRIES) {
-    const dedicated = new Set(Object.entries(ls(chKey(c.id), {})).filter(([, e]) => isDedicated(e)).map(([id]) => id));
+    const dedicated = new Set(Object.entries(chDb(c.id)).filter(([, e]) => isDedicated(e)).map(([id]) => id)); yield;
     for (const p of ['day', 'week', 'month', 'all']) for (const it of getSet(c.id, p)?.items || []) {
+      if (!(++n & 31)) yield;
       // zablokované video/kanál = jasně ne Brawl → jeho slova bereme jako „jiná hra“
       const words = tokens(it.t).filter(w => w.length >= 4 && !GENERIC.has(w));
       if (!notBlocked(it)) { words.forEach(w => add(other, w, it.chId)); continue; }
@@ -2926,7 +2943,7 @@ function brawlTerms() {
   }
   // aspoň 3 Brawl kanály a u ostatních kanálů (jiné hry) nejvýš poloviční výskyt
   TERMS = new Map([...brawlCh].filter(([w, s]) => s.size >= 3 && (other.get(w)?.size || 0) * 2 <= s.size).map(([w, s]) => [w, s.size]).sort((a, b) => b[1] - a[1]));
-  return TERMS;
+  if (TERMS.size) try { localStorage.setItem('bt_terms', JSON.stringify([...TERMS].slice(0, 3000))); } catch {}
 }
 const termPills = max => [...brawlTerms()].slice(0, max).map(([w, k]) => `<button class="tag hot" data-q="${esc(w)}" title="používá ${k} Brawl kanálů – klikni pro videa">${esc(w)} · ${k}</button>`).join('') || '<span class="ch">zatím málo dat – načti Týden a Celou dobu u pár států</span>';
 const termHits = it => tokens(it.t).filter(w => brawlTerms().has(w));
@@ -2941,7 +2958,7 @@ let DED = null, DED_V = -1;
 function dedicatedCh(chId) {
   if (!DED || DED_V !== DATAVER) {
     DED = new Set(); DED_V = DATAVER;
-    for (const c of COUNTRIES) for (const [id, e] of Object.entries(ls(chKey(c.id), {}))) if (isDedicated(e)) DED.add(id);
+    for (const c of COUNTRIES) for (const [id, e] of Object.entries(chDb(c.id))) if (isDedicated(e)) DED.add(id);
   }
   return DED.has(chId);
 }
@@ -2961,7 +2978,7 @@ function candOk(it) {
 // ---------- Blokování videí a kanálů ----------
 // channels[id].mode: 'all' = celý kanál pryč, 'strict' = jen ověřená Brawl videa
 const BLOCK = ls('bt_block', {videos:{}, channels:{}});
-const saveBlock = () => { ss('bt_block', BLOCK); TERMS = null; };
+const saveBlock = () => { ss('bt_block', BLOCK); termsZnovu(); };
 const strictCh = it => BLOCK.channels[it.chId]?.mode === 'strict';
 // Ověřené video: Brawl Stars přímo v názvu, nebo v tazích a k tomu Brawl miniatura (AI), nebo AI úplná jistota
 // „Kanál – jen ověřená Brawl videa“: Brawl nebo brawler přímo v názvu; jinak tagy + hodně jistá AI (0.75);
@@ -3140,7 +3157,7 @@ async function importData(file) {
     const merged = mergeKey(k, ls(k, null), v);
     if (JSON.stringify(merged) !== kvRaw(k)) { ss(k, merged); n++; } // ss → uloží čas změny a pošle na Disk
   }
-  reloadMemory(); TERMS = null;
+  reloadMemory(); termsZnovu();
   if (n) logEvent(`⬆ naimportoval zálohu (${n} částí dat)`);
   return n;
 }
@@ -6585,7 +6602,7 @@ function card(it, i, showCountry) {
   const tags = [];
   if (showCountry) tags.push(`<span class="tag blue">${flag(it.c)}${esc(it.c.name)}</span>`);
   // 💥 banger: video má mnohem víc zhlédnutí než ten kanál obvykle (medián jeho videí) – vyhrál NÁPAD, ne youtuber
-  const bx = bangerX(it);
+  const bx = CHMED ? bangerX(it) : (medianyPozadi(), null);
   if (bx != null && bx >= 3 && it.views >= 3000) tags.push(`<span class="tag hot" title="Kanál má obvykle ${n(chMedian(it))} zhlédnutí na ${it.short ? 'short' : 'video'}">💥 BANGER – ${bx >= 10 ? Math.round(bx) : bx.toFixed(1)}× víc než obvykle u kanálu</span>`);
   else if (bx == null && it.outlier != null && it.outlier >= 3) tags.push(`<span class="tag hot">🚀 ${it.outlier.toFixed(1)}× víc views než odběrů</span>`);
   if (showCountry && it.short) tags.push('<span class="tag">📱 Shorts</span>');
@@ -6729,7 +6746,7 @@ async function aiCheck(items) {
     }
     status('');
   } catch {} finally { AI.running = false; saveAi(); }
-  if (newCand) { TERMS = null; rerender(); }
+  if (newCand) { termsZnovu(); rerender(); }
 }
 function saveAi() {
   const keys = Object.keys(AI_CACHE);
@@ -7321,18 +7338,30 @@ const tplOf = t => TEMPLATES.filter(x => x[1].test(t));
 function weekMonth() { const seen = new Set(); return [...gather('week').list, ...gather('month').list].filter(it => !seen.has(it.id) && seen.add(it.id)); }
 
 // 💥 Medián zhlédnutí kanálu (zvlášť shorts a videa) ze všech uložených dat – „kolik má ten kanál obvykle“
-let CHMED = null, CHMED_T = 0;
+let CHMED = null, CHMED_T = 0, CHMED_BEZI = false;
 function chMedians() {
-  if (CHMED && Date.now() - CHMED_T < 60e3) return CHMED;
-  const by = {};
-  for (const c of COUNTRIES) for (const it of [...TIME_PERIODS.flatMap(p => getSet(c.id, p)?.items || []), ...(getArchive(c.id)?.items || [])]) {
-    const k = it.chId + (it.dur > 0 && it.dur <= 180 ? 's' : 'l');
-    (by[k] ||= new Map()).set(it.id, it.views);
-  }
-  CHMED = {};
-  for (const [k, m] of Object.entries(by)) { const v = [...m.values()].sort((a, b) => a - b); if (v.length >= 4) CHMED[k] = v[Math.floor(v.length / 2)]; }
-  CHMED_T = Date.now();
+  if (!CHMED) for (const _ of medianyKroky()); // (řazení a Nápady je potřebují hned)
+  else if (Date.now() - CHMED_T > 5 * 60e3) medianyPozadi();
   return CHMED;
+}
+// karty na první spočítání nečekají (štítek 💥 BANGER se doplní, až bude hotové)
+function medianyPozadi() {
+  if (CHMED_BEZI) return; CHMED_BEZI = true; const bylo = CHMED && Object.keys(CHMED).length;
+  poKouskach(medianyKroky()).then(() => { if (!bylo && Object.keys(CHMED).length) calmRerender(); }).catch(e => console.warn('mediány', e)).finally(() => { CHMED_BEZI = false; });
+}
+function* medianyKroky() {
+  const by = {}; let n = 0; CHMED_T = Date.now();
+  for (const c of COUNTRIES) for (const dej of [...TIME_PERIODS.map(p => () => getSet(c.id, p)), () => getArchive(c.id)]) {
+    const l = dej()?.items || []; yield;
+    for (const it of l) {
+      if (!(++n & 255)) yield;
+      const k = it.chId + (it.dur > 0 && it.dur <= 180 ? 's' : 'l');
+      (by[k] ||= new Map()).set(it.id, it.views);
+    }
+  }
+  const med = {};
+  for (const [k, m] of Object.entries(by)) { if (!(++n & 63)) yield; const v = [...m.values()].sort((a, b) => a - b); if (v.length >= 4) med[k] = v[Math.floor(v.length / 2)]; }
+  CHMED = med;
 }
 const chMedian = it => chMedians()[it.chId + ((it.short ?? (it.dur > 0 && it.dur <= 180)) ? 's' : 'l')];
 const bangerX = it => { const m = chMedian(it); return m ? it.views / Math.max(m, 100) : null; };
@@ -9314,12 +9343,12 @@ const cleanupRemovedCountries = () => { for (const k of kvKeys()) if (/^bt_(c|ch
 function reloadMemory() {
   // (27/11) HCACHE se už nemaže: stažení z Disku do ní rovnou dá sloučenou verzi koše (dřív se pak všech 16 košů po 3 MB
   // znovu rozbalovalo – a ztratily by se neuložené body)
-  CHMED = null; PEERIDX = null; DATAVER++; // mediány a srovnání s kanálem znovu (mohly přijít body z jiných zařízení)
+  if (CHMED && !Object.keys(CHMED).length) CHMED = null; CHMED_T = 0; PEERIDX = null; DATAVER++; // mediány a srovnání s kanálem znovu (mohly přijít body z jiných zařízení)
   const swap = (obj, val) => { for (const k of Object.keys(obj)) delete obj[k]; Object.assign(obj, val); };
   swap(STARS, ls(starKey(), {})); swap(BLOCK, ls('bt_block', {videos:{}, channels:{}}));
   swap(AI_CACHE, ls('bt_aicache', {})); swap(TR, ls('bt_tr', {})); swap(QTR, ls('bt_qtr', {}));
   for (const k of Object.keys(CHCACHE)) delete CHCACHE[k];
-  TERMS = null;
+  TERMS_STALE = true;
 }
 // data, jejichž změna na stránce nic viditelného nemění (počítadla, protokol, značky robota…) → nepřekreslovat
 const QUIET_KEYS = /^bt_(qs|posty|busy|log(_g_[a-z0-9_]+)?|tomb|new|autoAt|aicache|qtr|trash)$/;
