@@ -737,6 +737,8 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 .pvloz{height:1px;overflow:hidden;opacity:0;position:relative}
 .pvloz.je{opacity:1;margin-top:8px}
 .pvloz iframe{display:block;width:100%;height:300px;border:0}
+.pvloz.je + .pfoto{display:none}
+.vlozx .title.puv{display:none}
 .inspopost.foto{width:min(300px,100%)}
 .inspopost .ifoto{all:unset;position:relative;cursor:zoom-in;display:block}
 .inspopost .ifoto img{display:block;max-height:340px;object-fit:contain;background:#000}
@@ -1295,7 +1297,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$|posty$)/;
-const APP_VERSION = '2026-12-26.232';
+const APP_VERSION = '2026-12-26.233';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -3117,8 +3119,18 @@ function mergeKey0(k, mine, theirs) {
   // 🔔 nová videa: sjednotit; info robota (_robot) platí to novější – jinak by ho stará kopie z PC přebila
   if (k === 'bt_new') { const out = {...theirs, ...mine}; if (theirs._robot && (!mine._robot || (theirs._robot.at || 0) > (mine._robot.at || 0))) out._robot = theirs._robot; return pruneNew(out); }
   // 🐦👽 posty od robota / PC: sjednotit, starší 8 dnů pryč (⭐ ověřené zdroje drží 31 dní)
-  if (k === 'bt_posty') { const out = {...theirs, ...mine}, now = Date.now(); if ((theirs._robot?.at || 0) > (mine._robot?.at || 0)) out._robot = theirs._robot;
-    for (const id of Object.keys(out)) if (id[0] !== '_' && !(now - out[id]?.pub < (out[id]?.a ? 31 : 8) * 864e5)) delete out[id]; return out; }
+  // (26/12) novější soubor vyhrává po jednotlivých údajích: dřív stará kopie v prohlížeči přebila číslo postu i čerstvá zhlédnutí.
+  // Pořadí je pevné, ať se stejná data neberou jako změna.
+  if (k === 'bt_posty') {
+    const [st, no] = (theirs._robot?.at || 0) > (mine._robot?.at || 0) ? [mine, theirs] : [theirs, mine], out = {}, now = Date.now();
+    for (const id of [...new Set([...Object.keys(st), ...Object.keys(no)])].sort()) {
+      if (id === '_robot') { out._robot = no._robot || st._robot; continue; }
+      const a = st[id] || {}, b = no[id] || {}, e = {};
+      for (const q of ['z', 't', 'pub', 'sn', 'a', 'l', 'c', 'w', 'f', 'x']) { const v = q === 'a' && b.a?.[0] === '?' ? a.a || b.a : b[q] || a[q]; if (v) e[q] = v; }
+      if (now - e.pub < (e.a ? 31 : 8) * 864e5) out[id] = e;
+    }
+    return out;
+  }
   if (k === 'bt_tomb') { const out = {...theirs}; for (const [x, t] of Object.entries(mine)) out[x] = Math.max(out[x] || 0, t); return out; }
   if (/^bt_log/.test(k)) { const seen = new Set(mine.map(e => e.t + e.x)); return [...mine, ...theirs.filter(e => !seen.has(e.t + e.x))].sort((a, b) => b.t - a.t).slice(0, 5000); }
   // 🧪 nalezené leaky/bugy: sjednotit podle videa (víc zhlédnutí = novější čísla), čas posledního hledání ten pozdější
@@ -3680,9 +3692,10 @@ const ytIds = s => [...new Set([...String(s || '').matchAll(/(?:v=|youtu\.be\/|s
 const POST_LINE = /^(https:\/\/(?:news\.google\.com\/rss\/articles\/|(?:www\.)?reddit\.com\/r\/|t\.me\/|(?:x|twitter)\.com\/)\S+)\s*(.*)$/;
 const postLine = p => `${p.u} ${p.t.slice(0, 160)}`;
 const postLines = s => String(s || '').split('\n').map(l => l.trim().match(POST_LINE)).filter(Boolean).map(([, u, t]) => {
-  const r = u.match(/reddit\.com\/r\/(\w+)\/comments\/(\w+)/), g = u.match(/t\.me\/(\w+)\/(\d+)/), x = u.match(/articles\/([\w-]+)/);
-  const id = r ? `r:${r[1]}:${r[2]}` : g ? `t:${g[1]}:${g[2]}` : x ? x[1] : '', e = Object.values(STARS).find(s => s.u === u) || [...CARD_ITEMS.values()].find(p => p.p && p.u === u) || (lsMemo('bt_posty', {}) || {})[id];
-  return {u, id, t:t || e?.t || u, z:/reddit\.com/.test(u) ? 'reddit' : g ? 'tg' : e?.z || 'x', ...(r ? {f:'', v:id} : e?.f ? {f:e.f, v:e.tg || (g ? id : '')} : postFoto(t))};
+  const r = u.match(/reddit\.com\/r\/(\w+)\/comments\/(\w+)/), g = u.match(/t\.me\/(\w+)\/(\d+)/), x = u.match(/articles\/([\w-]+)/), s = u.match(/(?:x|twitter)\.com\/\w+\/status\/(\d{15,20})/);
+  const id = r ? `r:${r[1]}:${r[2]}` : g ? `t:${g[1]}:${g[2]}` : x ? x[1] : s ? 'x:' + s[1] : '', e = Object.values(STARS).find(s => s.u === u) || [...CARD_ITEMS.values()].find(p => p.p && p.u === u) || (lsMemo('bt_posty', {}) || {})[id];
+  const cx = s?.[1] || e?.x, foto = e?.f ? {f:e.f, v:e.tg || (g ? id : '')} : r ? {f:'', v:id} : postFoto(t);
+  return {u, id, t:t || e?.t || u, z:/reddit\.com/.test(u) ? 'reddit' : g ? 'tg' : e?.z || 'x', ...foto, ...(cx && !foto.f ? {v:'x:' + cx} : {})};
 });
 // fotka k postu z X: stejný post má Chosen na Telegramu i s fotkou (pozná se podle začátku textu)
 const postKlic = t => norm(String(t || '')).replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 40);
@@ -4711,7 +4724,7 @@ function photoViewer(list, start = 0, doc = document) {
     const nx = list[(i + 1) % list.length]; if (nx?.f && !PHOTO_URL.has(nx.f)) photoSrc(nx.f).catch(() => {}); // další předem
   };
   const go = d => { i = (i + d + list.length) % list.length; show(); };
-  const zprava = ev => { const h = vlozVyska(ev), f = ram.querySelector('iframe'); if (h && f && ev.source === f.contentWindow) { ram.style.height = h + 'px'; vejdi(); } };
+  const zprava = ev => { const h = vlozVyska(ev), f = ram.querySelector('iframe'); if (h > 0 && f && ev.source === f.contentWindow) { ram.style.height = h + 'px'; vejdi(); } };
   const root = doc.documentElement, ovf = root.style.overflow; root.style.overflow = 'hidden'; // ani posuvník stránky – jen fotka
   const close = () => { doc.removeEventListener('keydown', key, true); win.removeEventListener('message', zprava); win.removeEventListener('resize', vejdi); root.style.overflow = ovf; if (doc.fullscreenElement === ov) doc.exitFullscreen().catch(() => {}); ov.remove(); };
   const key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } else if (ev.key === 'ArrowRight') go(1); else if (ev.key === 'ArrowLeft') go(-1); else if (ev.key === '+' || ev.key === '=') lupa(1.4); else if (ev.key === '-') lupa(1 / 1.4); else if (ev.key === '0') { zm = 1; kresli(); } };
@@ -4751,7 +4764,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest?.('.postcard .pfoto, .postcard [data-pzoom]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
   const karty = [...document.querySelectorAll('#main .postcard')].filter(k => k.querySelector('.pfoto, .pvloz.je'));
-  photoViewer(karty.map(k => { const p = CARD_ITEMS.get(k.dataset.id), v = k.querySelector('.pvloz')?.dataset.vloz; return {u:v ? '' : p.f, v:v || p.tg, link:p.u}; }), karty.indexOf(b.closest('.postcard')));
+  photoViewer(karty.map(k => { const p = CARD_ITEMS.get(k.dataset.id), v = k.querySelector('.pvloz')?.dataset.vloz; return {u:v && v[0] !== 'x' ? '' : p.f, v:v || p.tg, link:p.u}; }), karty.indexOf(b.closest('.postcard')));
 }, true);
 // 🪟 Scénář v samostatném okně (PC/Mac) – okno jde posunout kamkoli, i na druhý monitor, a měnit velikost.
 // Při psaní ve scénáři se text v okně rovnou aktualizuje. Na mobilu (nebo když prohlížeč okno zablokuje) celá obrazovka.
@@ -6797,15 +6810,15 @@ async function autoTranslate() {
   catch { status('Překlad se nepovedl (Google Překladač neodpovídá) – zkus to později.', true); return; }
   for (const el of els) {
     if (!TR[el.dataset.orig]) continue;
-    el.textContent = TR[el.dataset.orig];
+    el.textContent = TR[el.dataset.orig]; el.classList.remove('puv');
     el.closest('.card').querySelector('[data-tr]').textContent = '🌐 Originál';
   }
 }
 async function toggleTranslate(b) {
   const el = b.closest('.card').querySelector('.title'), orig = el.dataset.orig;
-  if (el.textContent !== orig) { el.textContent = orig; b.textContent = '🌐 Přeložit'; return; }
+  if (el.textContent !== orig) { el.textContent = orig; if (el.closest('.postcard')) el.classList.add('puv'); b.textContent = '🌐 Přeložit'; return; }
   b.textContent = '…';
-  try { await translate([orig], el.dataset.lang); el.textContent = TR[orig]; b.textContent = '🌐 Originál'; }
+  try { await translate([orig], el.dataset.lang); el.textContent = TR[orig]; el.classList.remove('puv'); b.textContent = '🌐 Originál'; }
   catch { b.textContent = '🌐 Přeložit'; status('Překlad se nepovedl – zkus to později.', true); }
 }
 
@@ -7834,7 +7847,7 @@ async function hubSearch(force) {
 // ---------- 🐦👽 (25/12 „přidej do bugy a leaky i TWITTER a REDDIT“, 26/12 zdroje, fotky, loga, řazení, ukládání) posty ----------
 // Reddit v listopadu 2026 zrušil RSS i volné čtení a X dává posty jen za peníze → PC (co 5 min) a robot (co 30 min) je berou
 // z veřejných kanálů: X a Reddit z Google Zpráv a Upozornění Google, Chosen z jeho Telegramu (s fotkami), videa zdrojů z RSS YouTube.
-// Ukládají se do bt_posty: {id: {z:'x'|'reddit'|'tg'|'yt', t, pub, sn, a:autor, l:lajky, c:komentáře, w:zhlédnutí, f:fotka}}.
+// Ukládají se do bt_posty: {id: {z:'x'|'reddit'|'tg'|'yt', t, pub, sn, a:autor, l:lajky, c:komentáře, w:zhlédnutí, f:fotka, x:číslo postu na X}}.
 // „Hustá věc“ nemusí mít v textu „secret“: boduje se i nález (👀) a slova, o kterých se za poslední 2 dny NAJEDNOU
 // točí a píše víc než předtím (puzzle, hammer…). Kresby fanoušků, soutěže, prodej, esport a 18+ se neukazují.
 // Loga aplikací: simple-icons (volné použití)
@@ -7854,13 +7867,16 @@ const ZDROJE = {BrawlStars:['Brawl Stars', 'of'], Dani_Supercell:['Dani', 'dev']
   'UCooVYzDxdwTtGYAkcPmOgOw':['Brawl Stars', 'of'], 'UC0zi-7Zx7WUlQrDsJo88TQw':['Chosen', 'leak'], 'UC874WmmCVtIwTG4gQbWHKUQ':['Ash', 'leak'], 'UCmG2EhfOwSjpPMX4LjGY__A':['KairosTime', 'yt'],
   'UCsuS8BRN4y6_QoBvAqTtSSg':['SpenLC', 'yt'], 'UCUZks0tPvD_ZbNwtBzyR_JQ':['Rey', 'yt'], 'UC4yh9rj_cPT77it63N14HQg':['Lex', 'yt'], 'UCcvJdy945lh9KNQnW2yr_0A':['bobby', 'yt']};
 const ZROLE = {of:['✅ oficiální', 'ok'], dev:['🛠️ tým Brawl Stars', 'hot'], leak:['🔮 leaker', 'blue'], yt:['⭐ ověřený', 'blue']};
-const postUrl = id => id.startsWith('r:') ? `https://www.reddit.com/r/${id.slice(2).replace(':', '/comments/')}/` : id.startsWith('t:') ? `https://t.me/${id.slice(2).replace(':', '/')}` : `https://news.google.com/rss/articles/${id}?oc=5`;
+// číslo postu na X → odkaz přímo na post a oficiální vložený post (fotka / video a ❤️ lajky)
+const xUrl = (n, a) => `https://x.com/${/^\w{1,15}$/.test(a || '') ? a : 'i'}/status/${n}`;
+const postUrl = id => id.startsWith('x:') ? xUrl(id.slice(2)) : id.startsWith('r:') ? `https://www.reddit.com/r/${id.slice(2).replace(':', '/comments/')}/` : id.startsWith('t:') ? `https://t.me/${id.slice(2).replace(':', '/')}` : `https://news.google.com/rss/articles/${id}?oc=5`;
 // uložený záznam (bt_posty i ⭐ Uložené mají stejný tvar) → položka pro kartu
 function postItem(id, e) {
-  return {p:1, id, z:e.z, t:String(e.t || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(), sn:e.sn || '', pub:e.pub, u:e.u || postUrl(id), a:e.a || '', likes:e.l || 0, com:e.c || 0, views:e.w || 0,
+  const x = String(e.x || (id.startsWith('x:') ? id.slice(2) : '')).match(/^\d{15,20}$/)?.[0] || '';
+  return {p:1, x, id, z:e.z, t:String(e.t || '').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(), sn:e.sn || '', pub:e.pub, u:e.u || (x ? xUrl(x, e.a) : postUrl(id)), a:e.a || '', likes:e.l || 0, com:e.c || 0, views:e.w || 0,
     f:/^https:\/\/[\w.-]+\.(telesco\.pe|telegram\.org|cdn-telegram\.org)\//.test(e.f || '') ? e.f : '', tg:e.tg || (id.startsWith('t:') ? id : ''), ch:ZDROJE[e.a]?.[0] || '', c:C('en'), brawlers:[]};
 }
-const postSave = p => ({p:1, z:p.z, t:p.t, sn:p.sn, pub:p.pub, u:p.u, a:p.a, l:p.likes, c:p.com, w:p.views, f:p.f, tg:p.tg});
+const postSave = p => ({p:1, z:p.z, t:p.t, sn:p.sn, pub:p.pub, u:p.u, a:p.a, l:p.likes, c:p.com, w:p.views, f:p.f, tg:p.tg, ...(p.x ? {x:p.x} : {})});
 const starItem = s => s.p ? postItem(s.id, s) : enrich(s, C(s.cid));
 const starCard = (it, i) => it.p ? postCard(it) : card(it, i, true);
 const POST_NOISE = /fan ?art|#\w*art(s|ist)?\b|\bart (trade|request|dump)|commission|\bcomms?\b|\bwip\b|my (art ?)?style|\bdrawing|\bsketch|cosplay|give ?away|how to enter|retweet|roster|\bf\/a\b|free agent|\banalyst|\bcaster\b|\bcoach\b|win ?trad|boosting|secret level|black market|for sale|end of year sale|great offers|% ?(off|descuento)|twitch|subs\b|matcherino|e-?sports|qualifier|\bBSC ?\d|dibuj|comisi[oó]n|desenho|イラスト|рисун|팬아트/i;
@@ -7886,13 +7902,14 @@ function hubBurst(posty, nove, stare) {
 }
 function hubPosts(win, nove, stare) {
   const now = Date.now(), db = lsMemo('bt_posty', {}) || {}, tema = db._robot?.tema || [], uz = new Map(), out = [];
-  const poradi = id => id.startsWith('r:') ? 0 : id.startsWith('t:') ? 1 : 2; // nejdřív ty s fotkou, stejný text odjinud se k nim připojí
-  for (const [id, e] of Object.entries(db).sort((a, b) => poradi(a[0]) - poradi(b[0]))) {
+  const poradi = ([id, e]) => id.startsWith('r:') ? 0 : id.startsWith('t:') ? 1 : e?.x ? 2 : 3; // nejdřív ty s fotkou, stejný text odjinud se k nim připojí
+  for (const [id, e] of Object.entries(db).sort((a, b) => poradi(a) - poradi(b))) {
     if (id[0] === '_' || !e?.t || !['x', 'reddit', 'tg'].includes(e.z) || !(now - e.pub < win) || !/^[\w:-]+$/.test(id)) continue;
     const p = postItem(id, e), klic = (e.z === 'reddit' ? 'r' : 'x') + postKlic(p.t), jiny = uz.get(klic);
     if (p.t.length < 8 || POST_18.test(p.t + ' ' + p.sn)) continue;
     if (jiny) { // stejný text jen jednou; Chosen na Telegramu (fotka) + na X = jedna karta s logem X
       if (jiny.z === 'tg' && p.z === 'x') { jiny.z = 'x'; jiny.u = p.u; }
+      if (p.x && !jiny.x) { jiny.x = p.x; jiny.u = p.u; } // číslo postu → vložený post s lajky
       if (p.a && (jiny.a || '?')[0] === '?') { jiny.a = p.a; jiny.ch = p.ch; }
       continue;
     }
@@ -8042,11 +8059,12 @@ function postCard(p) {
   if (!p._cats) { p._cats = hubCats(p); p._role = ZDROJE[p.a]?.[1]; }
   const r = ZROLE[p._role], on = !!STARS[p.id], kdo = p.ch || (p.z === 'reddit' ? 'r/' + (p.id.startsWith('r:') ? p.id.split(':')[1] : 'Brawlstars') : PLOGO[p.z][1]);
   const cisla = [p.likes ? `<span title="${p.z === 'reddit' ? 'Hlasy pro' : 'Lajky'}">❤️ <b>${n(p.likes)}</b></span>` : '', p.com ? `<span title="Komentáře">💬 ${n(p.com)}</span>` : '', p.views ? `<span title="Zhlédnutí">👁 ${n(p.views)}</span>` : ''].join('');
-  return `<article class="card postcard${p._role === 'dev' ? ' devpost' : ''}" data-id="${esc(p.id)}">
+  const vx = p.x ? vlozHtml('x:' + p.x) : ''; // vložený post z X: fotka i lajky; než se načte (nebo kdyby to nešlo), je vidět fotka z Telegramu
+  return `<article class="card postcard${p._role === 'dev' ? ' devpost' : ''}${/pvloz je/.test(vx) ? ' vlozx' : ''}" data-id="${esc(p.id)}">
     <div class="phead">${plogo(p.z)}<b class="pkdo${!p.ch && p.z !== 'reddit' ? ' bez' : ''}">${esc(kdo)}</b>${r ? `<span class="tag ${r[1]}">${r[0]}</span>` : ''}<span class="grow"></span>${isOwner() ? '<button class="tocal" data-tocal title="Přidat do 🗓️ kalendáře">🗓️</button>' : ''}<button class="star ${on ? 'on' : ''}" data-star title="${on ? 'Uložené – kolekce, nebo odebrat' : 'Uložit do ⭐ Uložené'}">${on ? '★' : '☆'}</button></div>
-    ${p.f ? `<a class="pfoto" href="${esc(p.u)}" target="_blank" rel="noopener noreferrer" title="Zvětšit a přibližovat"><img src="${esc(p.f)}" data-tg="${esc(p.tg)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="pzoom">🔍</span></a>` : p.id.startsWith('r:') ? vlozHtml(p.id) : ''}
+    ${vx}${p.f ? `<a class="pfoto" href="${esc(p.u)}" target="_blank" rel="noopener noreferrer" title="Zvětšit a přibližovat"><img src="${esc(p.f)}" data-tg="${esc(p.tg)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="pzoom">🔍</span></a>` : p.id.startsWith('r:') ? vlozHtml(p.id) : ''}
     <div class="body">
-      <a class="title" href="${esc(p.u)}" target="_blank" rel="noopener noreferrer" title="Otevřít post" data-orig="${esc(p.t)}" data-lang="auto">${esc(S.trAuto && TR[p.t] ? TR[p.t] : p.t)}</a>
+      <a class="title${S.trAuto && TR[p.t] ? '' : ' puv'}" href="${esc(p.u)}" target="_blank" rel="noopener noreferrer" title="Otevřít post" data-orig="${esc(p.t)}" data-lang="auto">${esc(S.trAuto && TR[p.t] ? TR[p.t] : p.t)}</a>
       ${p.sn ? `<div class="ch postsn">${esc(p.sn)}</div>` : ''}
       <div class="stats">${cisla}<span>${ago((Date.now() - p.pub) / 3600e3)}</span></div>
       <div class="tags">${hubTags(p)}</div>
@@ -8055,32 +8073,50 @@ function postCard(p) {
 }
 // 🖼️ Fotka z Redditu = oficiální vložený post (jinak ji Reddit nedá); načte se, až když k ní doscrolluješ. Bez fotky se vložený post neukáže
 // (text už na kartě je). Fotky z Telegramu jsou přímo obrázek; kdyby zmizel, nahradí ho oficiální vložený post.
-const VLOZ = {r:id => `https://embed.reddit.com/r/${id.slice(2).replace(':', '/comments/')}/?embed=true&theme=dark&showmedia=true&showmore=false`, t:id => `https://t.me/${id.slice(2).replace(':', '/')}?embed=1&dark=1`};
+const VLOZ = {r:id => `https://embed.reddit.com/r/${id.slice(2).replace(':', '/comments/')}/?embed=true&theme=dark&showmedia=true&showmore=false`,
+  x:id => `https://platform.twitter.com/embed/Tweet.html?id=${id.slice(2)}&theme=dark&dnt=true&lang=cs&hideThread=true`, // (26/12 „u X chybí lajky“) lajky jsou jen v něm, přečíst je odtud nejde
+  t:id => `https://t.me/${id.slice(2).replace(':', '/')}?embed=1&dark=1`};
 // id → výška vloženého postu (0 = fotku nemá → příště se vůbec nenačítá); pamatuje si to tohle zařízení
 const VLOZ_H = new Map((() => { try { return JSON.parse(localStorage.getItem('bt_vlozh') || '[]'); } catch { return []; } })());
+const vlozStrop = id => id[0] === 'x' ? 1400 : 480; // X má lajky dole → ukázat celý
 const vlozPamet = (id, h) => { VLOZ_H.delete(id); VLOZ_H.set(id, h); try { localStorage.setItem('bt_vlozh', JSON.stringify([...VLOZ_H].slice(-400))); } catch {} };
-const vlozHtml = id => { const h = VLOZ_H.get(id); return h === 0 ? '' : `<div class="pvloz${h ? ' je' : ''}" data-vloz="${esc(id)}"${h ? ` style="height:${Math.min(h, 480)}px"` : ''}><button class="pzoom" data-pzoom title="Zvětšit a přibližovat">🔍</button></div>`; };
+const vlozHtml = id => { const h = VLOZ_H.get(id); return h === 0 ? '' : `<div class="pvloz${h ? ' je' : ''}" data-vloz="${esc(id)}"${h ? ` style="height:${Math.min(h, vlozStrop(id))}px"` : ''}><button class="pzoom" data-pzoom title="Zvětšit a přibližovat">🔍</button></div>`; };
 // načítají se nejvýš 2 najednou a jen ty na obrazovce; hodně odscrollované se zase uvolní (každý je malá webová stránka = brzdí)
 const VLOZ_Q = []; let VLOZ_BEZI = 0;
-const VLOZ_IO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !e.target.querySelector('iframe')) { VLOZ_Q.push(e.target); vlozDalsi(); } }, {rootMargin:'150px'});
+const vlozVidet = es => { for (const e of es) { const el = e.target, f = el.querySelector('iframe');
+  if (e.isIntersecting && !f) { VLOZ_Q.push(el); vlozDalsi(); }
+  else if (!e.isIntersecting && f && el.dataset.vloz[0] === 'x' && !el.classList.contains('je')) { clearTimeout(el._cas); f.remove(); el._konec?.(); } } }; // odscrollováno dřív, než se dokreslil
+const VLOZ_IO = new IntersectionObserver(vlozVidet, {rootMargin:'150px'}), VLOZ_IOX = new IntersectionObserver(vlozVidet); // X se dokreslí, až když je opravdu vidět
 const VLOZ_PRYC = new IntersectionObserver(es => { for (const e of es) if (!e.isIntersecting && e.target.classList.contains('je')) e.target.querySelector('iframe')?.remove(); }, {rootMargin:'2000px'});
-function vlozHlidej() { for (const el of document.querySelectorAll('.pvloz:not([data-ok])')) { el.dataset.ok = '1'; VLOZ_IO.observe(el); VLOZ_PRYC.observe(el); } }
-function vlozDalsi() { while (VLOZ_BEZI < 2 && VLOZ_Q.length) { const el = VLOZ_Q.shift(); if (el.isConnected && !el.querySelector('iframe')) vlozNacti(el); } }
-const vlozRam = src => { const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.title = 'Vložený post'; f.src = src; return f; };
+function vlozHlidej() { for (const el of document.querySelectorAll('.pvloz:not([data-ok])')) { el.dataset.ok = '1'; (el.dataset.vloz[0] === 'x' ? VLOZ_IOX : VLOZ_IO).observe(el); VLOZ_PRYC.observe(el); } }
+function vlozDalsi() {
+  while (VLOZ_BEZI < 2 && VLOZ_Q.length) {
+    const el = VLOZ_Q.shift(); if (!el.isConnected || el.querySelector('iframe')) continue;
+    const r = el.getBoundingClientRect();
+    const x = el.dataset.vloz[0] === 'x', kraj = x ? 0 : 500, io = x ? VLOZ_IOX : VLOZ_IO;
+    if (r.top > innerHeight + kraj || r.bottom < -kraj) { io.unobserve(el); io.observe(el); } // mezitím je mimo obrazovku → až k němu dojde
+    else vlozNacti(el);
+  }
+}
+const vlozRam = src => { const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.title = 'Vložený post'; if (/twitter/.test(src)) f.scrolling = 'no'; f.src = src; return f; };
 function vlozNacti(el) {
   const id = el.dataset.vloz, f = vlozRam(VLOZ[id[0]](id)), znama = VLOZ_H.get(id); let hotovo = false;
   VLOZ_BEZI++; el._konec = () => { if (!hotovo) { hotovo = true; VLOZ_BEZI--; vlozDalsi(); } };
-  el.prepend(f); if (znama) vlozUkaz(el, znama);
-  el._cas = setTimeout(() => { if (!el.classList.contains('je')) el.remove(); el._konec(); }, 15e3); // nenačetlo se
+  if (znama) { f.addEventListener('load', () => el._konec()); vlozUkaz(el, znama); }
+  el.prepend(f); if (znama) f.style.height = znama + 'px';
+  el._cas = setTimeout(() => { if (!el.classList.contains('je')) el.remove(); el._konec(); }, id[0] === 'x' ? 45e3 : 15e3); // nenačetlo se (X je větší; do té doby je vidět fotka z Telegramu nebo text)
 }
-function vlozUkaz(el, h) { el.classList.add('je'); el.style.height = Math.min(h, 480) + 'px'; const f = el.querySelector('iframe'); if (f) f.style.height = h + 'px'; }
-// výška, kterou vložený post sám hlásí (Reddit, Telegram)
-const vlozVyska = e => { let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return 0; } } const h = d?.type === 'resize.embed' ? +d.data : d?.event === 'resize' ? +d.height : 0; return h > 0 && h < 5000 ? h : 0; };
+function vlozUkaz(el, h) { el.classList.add('je'); el.style.height = Math.min(h, vlozStrop(el.dataset.vloz)) + 'px'; if (el.dataset.vloz[0] === 'x') el.closest('.postcard')?.classList.add('vlozx'); const f = el.querySelector('iframe'); if (f) f.style.height = h + 'px'; }
+// výška, kterou vložený post sám hlásí (Reddit, Telegram, X); −1 = post na X už neexistuje
+const vlozVyska = e => { let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return 0; } }
+  const tw = d?.['twttr.embed']; if (tw?.method === 'twttr.private.no_results') return -1;
+  const h = tw ? (tw.method === 'twttr.private.resize' ? +tw.params?.[0]?.height : 0) : d?.type === 'resize.embed' ? +d.data : d?.event === 'resize' ? +d.height : 0; return h > 0 && h < 5000 ? h : 0; };
 addEventListener('message', e => {
   const h = vlozVyska(e); if (!h) return;
   const f = [...document.querySelectorAll('.pvloz iframe')].find(f => f.contentWindow === e.source), el = f?.parentElement;
   if (!el || new URL(f.src, location).origin !== e.origin) return;
   const id = el.dataset.vloz;
+  if (h < 0) { clearTimeout(el._cas); vlozPamet(id, 0); el.closest('.postcard')?.classList.remove('vlozx'); el.remove(); el._konec?.(); return; }
   if (id[0] === 'r' && h < 300) { // pod 300 px je to jen text; když do 5 s nenaroste, fotku nemá
     if (el.classList.contains('je')) return;
     clearTimeout(el._cas); el._cas = setTimeout(() => { if (el.classList.contains('je')) return; vlozPamet(id, 0); el.remove(); el._konec?.(); }, 5000); return;
@@ -8090,7 +8126,7 @@ addEventListener('message', e => {
 document.addEventListener('error', e => {
   const im = e.target; if (im.matches?.('img[data-pz]')) { const s = document.createElement('span'); s.className = im.dataset.pz; s.innerHTML = plogo('x'); (im.closest('.cph') || im).replaceWith(s); return; } // (kalendář: fotka zmizela → aspoň logo)
   if (!im.matches?.('.pfoto img')) return;
-  const a = im.closest('.pfoto'); if (im.dataset.tg) { a.outerHTML = vlozHtml(im.dataset.tg); vlozHlidej(); } else a.remove();
+  const a = im.closest('.pfoto'); if (im.dataset.tg && !a.previousElementSibling?.matches('.pvloz')) { a.outerHTML = vlozHtml(im.dataset.tg); vlozHlidej(); } else a.remove();
 }, true);
 
 let HUB_LIM = 40, HUB_N = {}, HUB_TEMA = [];
