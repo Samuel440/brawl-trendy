@@ -1,5 +1,6 @@
 """💵 (16/12) PŘÍJMY Z YOUTUBE PRO „ZISK Z VIDEÍ“ VE VÝROBĚ – stahuje je tenhle počítač SÁM, každý den hned,
-jak YouTube přidá nový den příjmů (kontrola co 2 h, nový den = celé stažení; jinak nejvýš jednou za 20 h).
+jak YouTube přidá nový den příjmů (kontrola co 5 min; nový den nebo doplněná částka = celé stažení; jinak jednou za 20 h).
+Pozor: tohle rozhraní má příjmy později než YouTube Studio (podle Googlu 48–72 h), dřív je programům nedá.
 
 Proč přes PC: web smí číst příjmy jen hodinu po přihlášení Googlem. PC má jednou uložené povolení (refresh token)
 v SOUKROMÉ složce na tomhle disku (_soukrome – nikdy na GitHub ani na Disk).
@@ -27,6 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 
 KANAL = "UCNTZ-KNhpz9TZDSQSRlyhPQ"          # ULTRA SAMI
 SOUKROME = r"S:\NÁPADY\BRAWL TRENDY\_soukrome"
@@ -41,7 +43,8 @@ SCOPES = ("https://www.googleapis.com/auth/youtube.readonly "
           "https://www.googleapis.com/auth/yt-analytics-monetary.readonly")
 OBDOBI = (7, 30, 90, 365)
 MESICU = 24   # kalendářní měsíce zpět (filtr Listopad, Říjen…)
-KONTROLA_S = 2 * 3600       # jak často se ptát, jestli YouTube už má nový den
+KONTROLA_S = 5 * 60         # (28/12 „aby to vychytalo hned tu aktualizaci“) jak často se ptát, jestli YouTube přidal příjmy
+HLIDANI_S = 28 * 60         # jak dlouho hlídá jedno zavolání (sledování Výroby volá znovu co 30 min)
 CELE_S = 20 * 3600          # celé stažení nejvýš takhle často, když nový den nepřišel (odhady se zpětně zpřesňují)
 
 
@@ -175,11 +178,22 @@ def _report(tok, od, do, **kw):
     return _get("https://youtubeanalytics.googleapis.com/v2/reports?" + urllib.parse.urlencode(p), tok).get("rows") or []
 
 
-def _posledni_den(tok):
+def _otisk(tok):
+    """Otisk příjmů za poslední týden (po dnech i po videích) – změní se s novým dnem i když YouTube částku jen doplní."""
     dnes = dt.date.today()
-    rows = _report(tok, (dnes - dt.timedelta(days=10)).isoformat(), dnes.isoformat(), dimensions="day", sort="day")
-    dny = [d for d, v in rows if v]
-    return max(dny) if dny else None
+    od, do = (dnes - dt.timedelta(days=7)).isoformat(), dnes.isoformat()
+    r = [_report(tok, od, do, dimensions="day", sort="day"),
+         _report(tok, od, do, dimensions="video", sort="-estimatedRevenue", maxResults=200)]
+    return hashlib.md5(json.dumps([sorted([k, round(v, 2)] for k, v in x if v) for x in r]).encode()).hexdigest()
+
+
+def _na_disk(data):
+    """Zápis do soukromé složky na Disku -> False, když G: zrovna není připojený (zkusí se při další kontrole)."""
+    if not os.path.isdir(os.path.dirname(VYSTUP_SLOZKA)):
+        return False
+    assert os.path.normcase(os.path.abspath(VYSTUP_SLOZKA)) != os.path.normcase(os.path.abspath(SDILENA))
+    _pis(VYSTUP, data)
+    return True
 
 
 def stahni(tok=None):
@@ -198,31 +212,29 @@ def stahni(tok=None):
     den = max(s_daty) if s_daty else (dnes - dt.timedelta(days=2)).isoformat()
     den_d = dt.date.fromisoformat(den)
     zalozen = (ch.get("snippet", {}).get("publishedAt") or "2015-01-01")[:10]
-    obdobi = {}
-    for n in OBDOBI:
-        od = (den_d - dt.timedelta(days=n - 1)).isoformat()
-        rows = _report(tok, od, den, dimensions="video", sort="-estimatedRevenue", maxResults=200)
-        obdobi[str(n)] = {"od": od, "do": den, "celkem": round(sum(v for d, v in dny.items() if od <= d <= den), 2),
-                          "videa": {vid: round(v, 2) for vid, v in rows}}
+    # (klíč období, od, do); dotazy běží po pěti najednou – jeden trvá ~3 s a je jich přes 30 (dřív stažení 2 min)
+    okna = [(str(n), (den_d - dt.timedelta(days=n - 1)).isoformat(), den) for n in OBDOBI]
     # 📅 (16/12 „ať je tam i na výběr čistě měsíce jako Listopad, Říjen… jako filtr“) – kalendářní měsíce, posledních 24
     m = den_d.replace(day=1)
     for _ in range(MESICU):
         do_m = min((m.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1), den_d)
-        od, do = m.isoformat(), do_m.isoformat()
-        if do < zalozen:
+        if do_m.isoformat() < zalozen:
             break
+        okna.append(("m" + m.isoformat()[:7], m.isoformat(), do_m.isoformat()))
+        m = (m - dt.timedelta(days=1)).replace(day=1)
+    okna.append(("vse", zalozen, den))
+
+    def okno(o):
+        k, od, do = o
         rows = _report(tok, od, do, dimensions="video", sort="-estimatedRevenue", maxResults=200)
-        if dny and od >= min(dny):
+        if k != "vse" and dny and od >= min(dny):
             celkem = sum(v for d, v in dny.items() if od <= d <= do)
         else:
             c = _report(tok, od, do)
             celkem = c[0][0] if c else 0
-        obdobi["m" + od[:7]] = {"od": od, "do": do, "celkem": round(celkem, 2), "videa": {vid: round(v, 2) for vid, v in rows}}
-        m = (m - dt.timedelta(days=1)).replace(day=1)
-    rows = _report(tok, zalozen, den, dimensions="video", sort="-estimatedRevenue", maxResults=200)
-    celkem_vse = _report(tok, zalozen, den)
-    obdobi["vse"] = {"od": zalozen, "do": den, "celkem": round(celkem_vse[0][0], 2) if celkem_vse else 0,
-                     "videa": {vid: round(v, 2) for vid, v in rows}}
+        return k, {"od": od, "do": do, "celkem": round(celkem, 2), "videa": {vid: round(v, 2) for vid, v in rows}}
+    with ThreadPoolExecutor(5) as ex:
+        obdobi = dict(ex.map(okno, okna))
     # názvy + jméno nahraného souboru (fileDetails vidí jen majitel) – i pro nejnovější videa bez příjmu (párování nákladů)
     ids = list(dict.fromkeys(v for o in obdobi.values() for v in o["videa"]))
     upl = "UU" + KANAL[2:]
@@ -232,46 +244,65 @@ def stahni(tok=None):
     # a hodinovku videa za celou dobu (16/12 „u prodělávání započítávat za celou dobu… v minulosti jsem na nich vydělával“)
     vse = obdobi["vse"]["videa"]
     chybi = [v for v in ids if v not in vse]
-    for i in range(0, len(chybi), 50):
-        for vid, v in _report(tok, zalozen, den, dimensions="video", filters="video==" + ",".join(chybi[i:i + 50])):
-            vse[vid] = round(v, 2)
+    po50 = lambda s: [",".join(s[i:i + 50]) for i in range(0, len(s), 50)]  # noqa: E731
+    with ThreadPoolExecutor(5) as ex:
+        prijmy = list(ex.map(lambda c: _report(tok, zalozen, den, dimensions="video", filters="video==" + c), po50(chybi)))
+        popisy = list(ex.map(lambda c: _get(
+            "https://www.googleapis.com/youtube/v3/videos?part=snippet,fileDetails,status&id=" + c, tok), po50(ids)))
+    for vid, v in (x for r in prijmy for x in r):
+        vse[vid] = round(v, 2)
     videa = {}
-    for i in range(0, len(ids), 50):
-        r = _get("https://www.googleapis.com/youtube/v3/videos?part=snippet,fileDetails,status&id=" + ",".join(ids[i:i + 50]), tok)
+    for r in popisy:
         for v in r.get("items", []):
             # priv: web soukromá videa vůbec neukazuje (16/12 „ať se tam neukazují soukromá videa“)
             videa[v["id"]] = {"t": v["snippet"]["title"], "file": (v.get("fileDetails") or {}).get("fileName", ""),
                               "pub": v["snippet"]["publishedAt"], "priv": (v.get("status") or {}).get("privacyStatus", "")}
     data = {"v": 1, "at": int(time.time() * 1000), "den": den, "mena": "CZK", "dny": dny, "obdobi": obdobi, "videa": videa}
     _pis(KOPIE, data)
-    if os.path.isdir(os.path.dirname(VYSTUP_SLOZKA)):  # G: připojený
-        assert os.path.normcase(os.path.abspath(VYSTUP_SLOZKA)) != os.path.normcase(os.path.abspath(SDILENA))
-        _pis(VYSTUP, data)
+    try:
+        data["na_disku"] = _na_disk(data)
+    except OSError:
+        data["na_disku"] = False
     return data
 
 
-def mozna_stahni():
-    """Volá sledování Výroby (co 30 min): co 2 h se zeptá, jestli YouTube má nový den příjmů; když ano (nebo už
-    20 h nic), stáhne všechno. Bez povolení nedělá nic."""
-    if not os.path.exists(TOKEN):
-        return None
+def _kontrola(tok):
+    """Jedna kontrola: změnily se příjmy (nebo je celé stažení starší než 20 h) -> stáhnout všechno."""
     st = _cti(STAV, {}) or {}
     ted = time.time()
-    if ted - st.get("kontrola", 0) < KONTROLA_S:
-        return None
+    if ted - st.get("kontrola", 0) < KONTROLA_S - 15:
+        return st, tok
     st["kontrola"] = ted
+    _pis(STAV, st)  # hned – aby se pomalé stahování nepotkalo s dalším zavoláním
     try:
-        tok = _pristup()
-        den = _posledni_den(tok)
-        if (den and den != st.get("den")) or ted - st.get("cele", 0) >= CELE_S or not os.path.exists(VYSTUP):
+        tok = tok or _pristup()
+        o = _otisk(tok)
+        if o != st.get("otisk") or ted - st.get("cele", 0) >= CELE_S:
             data = stahni(tok)
-            st.update({"cele": ted, "den": data["den"], "chyba": ""})
-        else:
-            st["chyba"] = ""
+            if data["den"] != st.get("den"):  # kdy YouTube který den příjmů opravdu pustil (posledních 14)
+                st["prisel"] = dict(sorted({**(st.get("prisel") or {}),
+                                            data["den"]: dt.datetime.now().strftime("%Y-%m-%d %H:%M")}.items())[-14:])
+            st.update({"cele": ted, "den": data["den"], "otisk": o, "na_disku": data["na_disku"]})
+        elif not st.get("na_disku", True) and _cti(KOPIE):
+            st["na_disku"] = _na_disk(_cti(KOPIE))
+        st["chyba"] = ""
     except Exception as e:  # noqa: BLE001
-        st["chyba"] = str(e)[:300]
+        st["chyba"], tok = str(e)[:300], None
     _pis(STAV, st)
-    return st
+    return st, tok
+
+
+def mozna_stahni(hlidat=HLIDANI_S):
+    """Volá sledování Výroby (co 30 min, ve vlastním vlákně): kontroluje příjmy co 5 min až do dalšího zavolání –
+    proto kvůli změně tady není potřeba sledování restartovat. Bez povolení nedělá nic."""
+    if not os.path.exists(TOKEN):
+        return None
+    konec, tok = time.time() + hlidat, None
+    while True:
+        st, tok = _kontrola(tok)
+        if time.time() + KONTROLA_S > konec:
+            return st
+        time.sleep(KONTROLA_S)
 
 
 if __name__ == "__main__":

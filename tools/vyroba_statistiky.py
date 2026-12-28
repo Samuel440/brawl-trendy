@@ -117,6 +117,13 @@ def penize():
             m = re.match(r"(\d{4}-\d{2}-\d{2}) .*Celkový čas: .*Claude: \$([\d.]+)", ln)
             if m:
                 rows.append((m.group(1), "dabing", video, float(m.group(2))))
+            # 🎙️ (28/12 uživatel: „proč dabing nezapisuje kolik jsem utratil za soniox do celkem“) od 16/12 je Claude přes
+            # předplatné 0 Kč, takže bez Sonioxu by dabing ukazoval nulu. Řádky „Soniox hlas: … asi 24.7 Kč“ (hlas)
+            # a „… (3035 slov, … asi 0.6 Kč)“ (zpřesnění přepisu). Web násobí tyhle dolary kurzem S DPH (kc_za_usd_api),
+            # Soniox je bez DPH → vydělit DPH_API, ať v korunách vyjde stejně jako soniox_usd v dabing_ceny (zisk).
+            m = re.match(r"(\d{4}-\d{2}-\d{2}) .*(?:Soniox hlas: |\(\d+ slov, ).*asi ([\d.]+) Kč", ln)
+            if m:
+                rows.append((m.group(1), "dabing", video, float(m.group(2)) / DAB_KURZ_KC / DPH_API))
     except Exception:  # noqa: BLE001
         pass
     return rows
