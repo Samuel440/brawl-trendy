@@ -843,6 +843,29 @@ svg.hist.bandin polygon,svg.hist.bandin polyline[stroke-dasharray]{animation:ban
 #chtip .ttr u s{display:block;height:100%;border-radius:2px;animation:ttbar .5s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
 #chtip .ttsep{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px}
 #chtip .ttup{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 🖱️ (28/12) výběr úseku tažením v grafech: zvýraznění + okénko se součtem */
+[data-usek]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.stchart[data-usek],.vyrgbox[data-usek]{touch-action:pan-y}
+.stchart[data-usek],.stchart[data-usek] .stcol{cursor:crosshair}
+.usekr{fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
+.usekdrag,.usekdrag *{cursor:ew-resize!important;user-select:none!important;-webkit-user-select:none!important}
+.usekdrag #chtip,.usekdrag #sttip{opacity:0!important}
+.stchart.mavyb .stcol:not(.vyb){opacity:.28}.stchart.mavyb .stcol.vyb{opacity:1}
+.stchart.mavyb .stcol.vyb .stbar{box-shadow:0 0 0 1.5px var(--accent)}.stchart.mavyb .stcol.vyb b{color:var(--text);font-weight:800}
+#usekokno{position:fixed;left:0;top:0;z-index:1000;display:none;min-width:230px;max-width:min(360px,calc(100vw - 16px));max-height:min(62vh,440px);overflow:auto;overscroll-behavior:contain;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--accent);box-shadow:0 12px 32px rgba(0,0,0,.5);font-size:13px;color:var(--text)}
+#usekokno.show{display:block}
+#usekokno .usekx{position:absolute;right:6px;top:6px;border:0;background:none;color:var(--muted);padding:4px 6px;font-size:13px;line-height:1;cursor:pointer}
+#usekokno .tth{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:0 22px 6px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#usekokno .tth b{font-size:18px;color:var(--accent);white-space:nowrap}#usekokno .tth small{display:block;font-size:11px;color:var(--muted)}
+#usekokno .usekn{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0 0 6px;font-size:12px;color:var(--muted)}#usekokno .usekn b{color:var(--text)}
+#usekokno .ttr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:3px 0}
+#usekokno .ttr.ttv{grid-template-columns:44px minmax(0,1fr) auto}
+#usekokno .ttr i{width:10px;height:10px;border-radius:3px}#usekokno .ttr img{width:44px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;grid-row:span 2}#usekokno .ttr img.av{width:30px;aspect-ratio:1;border-radius:50%;justify-self:center}
+#usekokno .ttr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#usekokno .ttr u{grid-column:2/4;height:4px;border-radius:2px;background:var(--panel2);overflow:hidden;text-decoration:none}#usekokno .ttr u s{display:block;height:100%;border-radius:2px}
+#usekokno .ttr em{grid-column:2/4;font-style:normal;font-size:11px;color:var(--muted)}
+#usekokno .ttsep{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 2px}
+@media (max-width:600px){#usekokno{font-size:12px;padding:8px 10px;max-height:46vh}#usekokno .tth b{font-size:16px}}
 .chctl{gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .chlist{display:flex;flex-direction:column;gap:6px}
 .chrow{position:relative;display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -1297,7 +1320,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$|posty$)/;
-const APP_VERSION = '2026-12-26.233';
+const APP_VERSION = '2026-12-28.235';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -1711,7 +1734,7 @@ const ZP = (() => { try { return JSON.parse(localStorage.getItem('bt_zisk_pc') |
 ZP.busy = false; ZP.chk = 0;
 async function ziskPc(force) {
   if (!isOwner() || ZP.busy || REMOTE !== DRIVE_BACKEND || !DRIVE.token || Date.now() > DRIVE.exp - 60e3) return;
-  if (!force && Date.now() - ZP.chk < 10 * 60e3) return;
+  if (!force && Date.now() - ZP.chk < 60e3) return; // 💵 (28/12 „aby to vychytalo hned“) co minutu, PC příjmy hlídá co 5 min
   ZP.busy = true; ZP.chk = Date.now();
   try {
     const f = (await dList("name='zisk_prijmy.json' and trashed=false and 'me' in owners"))
@@ -5530,6 +5553,151 @@ function fillBands() {
   setTimeout(step, 60);
 }
 const trT = t => S.trAuto && TR[t] ? TR[t] : t; // název v češtině, když je zapnutý automatický překlad a už ho máme
+// ---------- 🖱️ (28/12) VÝBĚR ÚSEKU TAŽENÍM ----------
+// Uživatel: „potáhnutím myší a držením kliku označit části a vždy vidět statistiku za tu dobu. U všeho“ – v každém grafu (video,
+// kanál, porovnání, čas, útrata, průběh AUTO EDITU / dabingu) stiskni a táhni → úsek se zvýrazní a okénko se součtem zůstane,
+// dokud neklikneš jinam (nebo ✖ / Esc). Na mobilu podrž prst a táhni (obyčejný tah dál posouvá stránku).
+// Graf se přihlásí přes usekDej(el, d): d = {klic, W, vyber(x0, x1) → {a, b}, kresli(vyber) → {x0, x1, html} | null, oznac?}.
+// Pamatuje se ČAS, ne pixely – po překreslení grafu (Výroba každou chvíli, nová data z Disku) se úsek sám obnoví.
+const USEK = {el:null, sel:null, k:null, tah:null, okno:null, strana:'', cek:0, jez:-1e9}, USEKY = new WeakMap();
+// graf ze sloupců / dní: o = {klic, W, H, L, bw, bk:[{a, b}], html(i, j)}
+const usekBk = o => ({...o,
+  vyber:(x0, x1) => { const k = x => Math.max(0, Math.min(o.bk.length - 1, Math.floor((x - o.L) / o.bw))); return {a:o.bk[k(x0)].a, b:o.bk[k(x1)].b}; },
+  kresli:s => { const i = o.bk.findIndex(x => x.b > s.a); let j = o.bk.length - 1; while (j >= 0 && o.bk[j].a >= s.b) j--;
+    return i < 0 || j < i ? null : {x0:o.L + o.bw * i, x1:o.L + o.bw * (j + 1), html:o.html(i, j)}; }});
+// graf s plynulou osou času: o = {klic, W, H, L, R, t0, t1, html(a, b)}
+const usekCas = o => { const w = o.W - o.L - o.R, d = Math.max(1, o.t1 - o.t0); return {...o,
+  vyber:(x0, x1) => { const t = x => o.t0 + (Math.max(o.L, Math.min(o.W - o.R, x)) - o.L) / w * d; return {a:t(x0), b:t(x1)}; },
+  kresli:s => { const a = Math.max(o.t0, s.a), b = Math.min(o.t1, s.b), X = t => o.L + (t - o.t0) / d * w; return b <= a ? null : {x0:X(a), x1:X(b), html:o.html(a, b)}; }}; };
+// sloupce ve Výrobě (⏱️ čas / 💰 útrata) – místo obdélníku se zvýrazní samotné sloupce
+const usekSt = (t, el) => { const cols = [...el.children], dny = cols.map(c => c.dataset.d), n = dny.length, k = x => Math.max(0, Math.min(n - 1, Math.floor(x)));
+  return {klic:'st:' + t, W:n, vyber:(x0, x1) => ({a:dny[k(x0)], b:dny[k(x1)]}),
+    kresli:s => { const i = dny.findIndex(d => d >= s.a); let j = n - 1; while (j >= 0 && dny[j] > s.b) j--; return i < 0 || j < i ? null : {x0:i, x1:j + 1, i, j, html:usekVyroba(t, dny.slice(i, j + 1))}; },
+    oznac:u => { el.classList.toggle('mavyb', !!u); cols.forEach((c, q) => c.classList.toggle('vyb', !!u && q >= u.i && q <= u.j)); }}; };
+// hodnota čáry v čase t (mezi body dopočítaná, před začátkem / za koncem krajní bod)
+const usekAt = (p, t) => { if (t <= p[0][0]) return p[0][1]; const i = p.findIndex(q => q[0] >= t); if (i < 0) return p[p.length - 1][1];
+  const a = p[i - 1], b = p[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / Math.max(1, b[0] - a[0]); };
+const usekPm = v => (v < 0 ? '−' : '+') + n(Math.abs(v));
+const usekKs = (q, a, b, c) => `${q} ${q === 1 ? a : q >= 2 && q <= 4 ? b : c}`;
+const usekD = t => { const d = new Date(t); return `${DOW[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`; };
+// délka úseku: 45 min / 38 h / 2,5 dne
+const usekDoba = ms => ms < 36e5 ? Math.max(1, Math.round(ms / 6e4)) + ' min' : ms < 48 * 36e5 ? Math.round(ms / 36e5) + ' h' : (Math.round(ms / 864e4) / 10).toLocaleString('cs') + ' dne';
+const usekHint = () => isTouch() ? '👆 Podrž prst na grafu a táhni = statistika za vybranou dobu' : '🖱️ Táhni myší přes graf = statistika za vybranou dobu';
+const usekHlava = (kdy, delka, val) => `<div class="tth"><span>${kdy}<small>${delka}</small></span><b>${val}</b></div>`;
+const usekCisla = l => { l = l.filter(Boolean); return l.length ? `<div class="usekn">${l.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div>` : ''; };
+const usekRad = o => `<div class="ttr${o.img ? ' ttv' : ''}">${o.img ? `<img${o.av ? ' class="av"' : ''} src="${esc(o.img)}" alt="" referrerpolicy="no-referrer">` : `<i style="background:${o.col}"></i>`}<span>${o.name}</span><b>${o.val}</b><u><s style="width:${Math.max(2, Math.min(100, o.pct || 0)).toFixed(1)}%;background:${o.col}"></s></u>${o.sub ? `<em>${o.sub}</em>` : ''}</div>`;
+const usekImg = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+function usekDej(el, d) {
+  if (!el) return;
+  el.dataset.usek = d.klic; USEKY.set(el, d);
+  if (USEK.tah?.klic === d.klic && !USEK.tah.el.isConnected) USEK.tah.el = el;
+  if (USEK.sel && USEK.el.dataset.usek === d.klic && (USEK.el === el || !USEK.el.isConnected)) { USEK.el = el; usekKresli(); }
+}
+function usekZrus() {
+  const {el} = USEK; USEK.sel = USEK.el = USEK.k = null; USEK.okno?.classList.remove('show');
+  if (el) { USEKY.get(el)?.oznac?.(null); el.querySelectorAll('.usekr').forEach(r => r.remove()); }
+}
+function usekKresli() {
+  const {el, sel} = USEK, d = USEKY.get(el), k = USEK.k = d.kresli(sel); if (!k) return usekZrus();
+  if (d.oznac) d.oznac(k);
+  else { const svg = el.matches('svg') ? el : el.querySelector('svg'); let r = svg.querySelector('.usekr');
+    if (!r) { r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); r.setAttribute('class', 'usekr'); svg.append(r); }
+    for (const [a, v] of [['x', k.x0], ['width', k.x1 - k.x0], ['y', 1], ['height', d.H - 2]]) r.setAttribute(a, Math.max(0, v).toFixed(1)); }
+  let o = USEK.okno; if (!o) { o = USEK.okno = document.createElement('div'); o.id = 'usekokno'; document.body.append(o); }
+  const html = `<button type="button" class="usekx" title="Zrušit výběr (Esc)">✖</button>${k.html}`; if (o._h !== html) { o.innerHTML = html; o._h = html; }
+  o.classList.add('show'); usekPoloha();
+}
+// okénko pod vybraným úsekem; když se nevejde, nad ním nebo vedle (při tažení drží stranu, ať neposkakuje)
+function usekPoloha() {
+  const {el, k, okno:o} = USEK; if (!k) return;
+  const r = el.getBoundingClientRect(), W = USEKY.get(el).W, xl = r.left + k.x0 / W * r.width, xr = r.left + k.x1 / W * r.width;
+  o.style.visibility = r.bottom < 20 || r.top > innerHeight - 20 ? 'hidden' : '';
+  const w = o.offsetWidth, h = o.offsetHeight, mx = innerWidth - w - 8, my = innerHeight - h - 8, cx = (xl + xr - w) / 2, cy = (r.top + r.bottom - h) / 2;
+  const S = {dole:[r.bottom + 8 <= my, cx, r.bottom + 8], nahore:[r.top - h - 8 >= 8, cx, r.top - h - 8], vpravo:[xr + 12 <= mx, xr + 12, cy], vlevo:[xl - w - 12 >= 8, xl - w - 12, cy]};
+  const kde = S[USEK.strana]?.[0] ? USEK.strana : Object.keys(S).find(q => S[q][0]) || 'dole'; USEK.strana = kde;
+  o.style.transform = `translate(${Math.round(Math.max(8, Math.min(mx, S[kde][1])))}px,${Math.round(Math.max(8, Math.min(my, S[kde][2])))}px)`;
+}
+const usekX = (el, e) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))) * USEKY.get(el).W; };
+function usekStart(t) { // od teď se táhne: běžné bubliny pryč, ať nepřekáží
+  t.on = true; USEK.strana = ''; document.body.classList.add('usekdrag');
+  stHide(); cdTipHide(); document.getElementById('chtip')?.classList.remove('show');
+  document.querySelectorAll('.chsvg .on, .chday.on').forEach(x => x.classList.remove('on'));
+  t.el.dispatchEvent(new PointerEvent('pointerleave', {pointerType:'mouse'}));
+  t.el.querySelectorAll('.vyrgline, .vyrgdot, .vyrgtip').forEach(x => { x.hidden = true; });
+}
+function usekTah(t) {
+  const d = USEKY.get(t.el), s = d.vyber(Math.min(t.x0, t.x1), Math.max(t.x0, t.x1));
+  if (USEK.sel && USEK.el === t.el && USEK.sel.a === s.a && USEK.sel.b === s.b) return;
+  USEK.el = t.el; USEK.sel = s; usekKresli();
+}
+// (window + capture = dřív než posluchače jednotlivých grafů; klik po tažení se zahodí, ať se neotevře video ani nezavře okno)
+addEventListener('pointerdown', e => {
+  if (e.target.closest?.('#usekokno')) return;
+  const bylo = USEK.sel && USEK.el; clearTimeout(USEK.cek); USEK.tah = null; if (bylo) usekZrus();
+  const el = e.isPrimary && e.button === 0 && e.target.closest?.('[data-usek]'); if (!el || !USEKY.has(el)) return;
+  const x = usekX(el, e), t = USEK.tah = {el, klic:el.dataset.usek, id:e.pointerId, cx:e.clientX, cy:e.clientY, x0:x, x1:x, on:false, dotyk:e.pointerType === 'touch', zrusil:bylo === el};
+  if (t.dotyk) USEK.cek = setTimeout(() => { if (USEK.tah !== t) return; usekStart(t); usekTah(t); navigator.vibrate?.(15); }, 380);
+}, true);
+addEventListener('pointermove', e => {
+  const t = USEK.tah;
+  if (!t) { if (USEK.sel && e.target.closest?.('[data-usek]') === USEK.el) e.stopPropagation(); return; } // vybraný graf: bublina dne nepřekrývá součet
+  if (e.pointerId !== t.id) return;
+  if (!t.dotyk && !(e.buttons & 1)) return usekKonec(e);
+  if (!t.on) {
+    if (t.dotyk) { if (Math.hypot(e.clientX - t.cx, e.clientY - t.cy) > 10) { clearTimeout(USEK.cek); USEK.tah = null; } return; }
+    if (Math.abs(e.clientX - t.cx) < 5) return;
+    usekStart(t);
+  }
+  e.stopPropagation(); t.x1 = usekX(t.el, e); usekTah(t);
+}, true);
+function usekKonec(e) {
+  const t = USEK.tah; if (!t || e.pointerId !== t.id) return;
+  clearTimeout(USEK.cek); USEK.tah = null; document.body.classList.remove('usekdrag');
+  if (t.on || t.zrusil) USEK.jez = e.timeStamp;
+}
+addEventListener('pointerup', usekKonec, true); addEventListener('pointercancel', usekKonec, true);
+addEventListener('click', e => {
+  const o = e.target.closest?.('#usekokno');
+  if (o) { e.stopPropagation(); if (e.target.closest('.usekx')) usekZrus(); return; }
+  if (e.timeStamp - USEK.jez < 80) { USEK.jez = -1e9; e.stopPropagation(); e.preventDefault(); }
+}, true);
+addEventListener('mousemove', e => { if (USEK.tah?.on || USEK.sel && e.target.closest?.('[data-usek]') === USEK.el) e.stopPropagation(); }, true);
+addEventListener('touchmove', e => { if (USEK.tah?.on) { e.preventDefault(); e.stopPropagation(); } }, {passive:false, capture:true});
+addEventListener('contextmenu', e => { if (USEK.tah?.dotyk) e.preventDefault(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && USEK.sel) { e.stopPropagation(); usekZrus(); } }, true);
+addEventListener('scroll', e => { if (USEK.k && e.target !== USEK.okno) usekPoloha(); }, {passive:true, capture:true});
+addEventListener('resize', () => { if (USEK.k) usekPoloha(); });
+setInterval(() => { if (USEK.sel && !USEK.el.isConnected) usekZrus(); }, 400); // graf zavřený / jiná záložka → okénko pryč
+// ⏱️💰 vybrané dny ve Výrobě: hodiny po projektech / útrata (AUTO EDIT, DABING, projekty) + co za ty dny přišlo z YouTube
+function usekVyroba(t, dny) {
+  const S0 = VYR.d.statistiky; if (!S0 || !dny.length) return '';
+  const lab = d => usekD(d + 'T12:00'), A = dny[0], B = dny[dny.length - 1], q = dny.length, kdy = A === B ? lab(A) : `${lab(A)} – ${lab(B)}`, delka = usekKs(q, 'den', 'dny', 'dní');
+  const kc = v => (v < -0.5 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('cs') + ' Kč', vic = k => k > 0 ? `<div class="ttsep">+ ${usekKs(k, 'další projekt', 'další projekty', 'dalších projektů')}</div>` : '';
+  if (t === 't') {
+    const sum = {}; let prace = 0;
+    for (const d of dny) { const e = Object.entries(S0.cas?.[d] || {}); prace += e.some(([, m]) => m > 0); for (const [p, m] of e) sum[p] = (sum[p] || 0) + m; }
+    const e = casDen(sum), tot = e.reduce((a, [, m]) => a + m, 0);
+    return usekHlava(kdy, delka, tot ? hm(tot) : '—') + (tot ? usekCisla([q > 1 && ['průměr na den', hm(tot / q)], q > 1 && ['pracoval jsi', `${prace} z ${usekKs(q, 'dne', 'dnů', 'dnů')}`]])
+      + e.slice(0, 10).map(([p, m]) => usekRad({name:p === DROBNE ? `${e.male.length}× projekt pod ${DROBNE_MIN} min` : esc(p), col:casCol(p), val:hm(m), pct:m / tot * 100})).join('') + vic(e.length - 10) : '<div class="ch">V té době žádná práce v DaVinci.</div>');
+  }
+  let edit = 0, dab = 0, bal = 0; const S = new Set(dny);
+  for (const d of dny) { const k = kcUsd(S0, d), v = S0.penize_den?.[d]; edit += (v?.edit || 0) * k; dab += (v?.dabing || 0) * k; bal += S0.predplatne?.den?.[d]?.tyden || 0; } // každý den svým kurzem
+  const tot = edit + dab, pp = S0.penize_den_projekt ? [...kcProjekty(S0, d => S.has(d)).values()].map(o => [o.name, o.edit + o.dabing, o]).filter(o => o[1] >= 0.5).sort((a, b) => b[1] - a[1]) : [];
+  // 💵 příjem kanálu za stejné dny (jen majitel; YouTube ho pouští se zpožděním → bez „zbyde“, dokud nejsou všechny dny)
+  const Z = isOwner() && ZP.data?.dny ? ZP.data : null, zd = Z ? dny.filter(d => d <= Z.den) : [], pr = zd.reduce((a, d) => a + (Z.dny[d] || 0), 0), gr = pr * GRAFIK_PODIL;
+  const vydelek = !Z ? '' : `<div class="ttsep">💵 Příjem z YouTube za tyhle dny</div>${zd.length ? usekCisla([['příjem', kc(pr)], zd.length === q && [`po grafikovi (${Math.round(GRAFIK_PODIL * 100)} %) a téhle útratě`, kc(pr - gr - tot)]]) : ''}${zd.length < q ? `<div class="ch">YouTube zatím pustil příjmy jen do ${lab(Z.den)}</div>` : ''}`;
+  return usekHlava(kdy, delka, tot ? kc(tot) : '0 Kč') + (tot ? usekCisla([q > 1 && ['průměr na den', kc(tot / q)]])
+    + [['AUTO EDIT', PEN_EDIT, edit], ['DABING', PEN_DAB, dab]].filter(r => r[2] >= 0.5).map(([p, col, v]) => usekRad({name:p, col, val:kc(v), pct:v / tot * 100})).join('')
+    + (pp.length ? `<div class="ttsep">podle projektů</div>${pp.slice(0, 8).map(([p, v, w]) => usekRad({name:esc(p), col:w.dabing > w.edit ? PEN_DAB : PEN_EDIT, val:kc(v), pct:v / tot * 100})).join('')}${vic(pp.length - 8)}` : '') : '<div class="ch">V té době se za AI nic neutratilo.</div>')
+    + (bal ? `<div class="ch">🤖 Claude balíček −${(Math.round(bal * 10) / 10).toLocaleString('cs')} % týdenního limitu</div>` : '') + vydelek;
+}
+// grafy ve Výrobě se po každém překreslení přihlásí znovu (vybraný úsek se tím obnoví)
+function usekyVyroba() {
+  document.querySelectorAll('#main .stchart').forEach(el => { const t = el.firstElementChild?.dataset.st; if (t) usekDej(el, usekSt(t, el)); });
+  document.querySelectorAll('#main .vyrgbox').forEach(el => { const h = JSON.parse(el.dataset.h), t0 = +el.dataset.t0, t1 = +el.dataset.t1, pc = v => v.toFixed(1).replace('.', ',') + ' %';
+    usekDej(el, usekCas({klic:'g:' + t0, W:600, H:90, L:4, R:4, t0, t1, html:(a, b) => { const p = usekAt(h, a), z = usekAt(h, b), m = (b - a) / 60e3;
+      return usekHlava(`${hhmmss(a)} – ${hhmmss(b)}`, m >= 1 ? hm(m) : Math.round(m * 60) + ' s', '+' + pc(Math.max(0, z - p))) + usekCisla([['průběh', `${pc(p)} → ${pc(z)}`], ['rychlost', pc(Math.max(0, z - p) / m) + '/min']]); }})); });
+}
 // SVG graf: x = čas od zveřejnění, y = zhlédnutí (band = šedé pásmo typického výkonu kanálu)
 // (cmps = porovnávaná videa [{pts, col}] jako další barevné čáry, posunutá na stejný čas od zveřejnění;
 //  tEnd = konec osy, když porovnávaná videa sahají dál než tohle – „📈 Celý průběh“)
@@ -5658,7 +5826,7 @@ function showHistory(it, keep) {
   ov.innerHTML = `<div class="histbox"><button class="histx" title="Zavřít">✖</button><div class="histmain">
     <h3 data-orig="${esc(it.t)}">📈 ${esc(trT(it.t))}</h3><div class="ch">${it.chId ? `<button class="subsbtn" data-histch title="Statistiky kanálu a úspěchy jeho videí">👥 ${esc(it.ch)}</button>` : esc(it.ch)} · ${n(it.views)} zhlédnutí ·${pts.length - 1} ${pts.length - 1 === 1 ? 'měření' : 'měření'}${pts.length <= 3 ? ' – víc bodů přibude s každou obnovou (na všech zařízeních)' : ''} ${(CD_IT.set(it.id, it), cdSelBtn(it.id, 'cmpselh', true))}</div>
     <div class="rankbox">${rankHtml}</div>
-    <div class="cmpkey" hidden></div><div class="histchart"></div>
+    <div class="cmpkey" hidden></div><div class="histchart"></div><div class="ch">${usekHint()}</div>
     <div class="cmpbox" hidden><div class="cmphead"><b>⚖️ Porovnat s jiným videem</b> <span class="ch">– ➕ přidá video do grafu jako další čáru (až 5)</span></div>
       <div class="row"><span class="seg"><button data-cmptab="topic" class="on" title="Videa z jiných kanálů (i ze zahraničí) se stejným tématem – hlavně podle podobné MINIATURY (AI), jen ze stejné doby (±30 dní)">🖼️ Podobná videa</button><button data-cmptab="search">🔎 Jakékoli video</button></span></div>
       <div class="search cmpsearch" hidden><input data-cmpq placeholder="Název, kanál, nebo odkaz z YouTube…"></div>
@@ -5775,6 +5943,13 @@ function showHistory(it, keep) {
     logNow = lines.length ? (logAx ?? mCmp > 5 * mMain) : false;
     ov.querySelector('.histchart').innerHTML = histSvg(pts, GW, 260, true, band, lines, tEnd, logNow);
     hover(ov.querySelector('svg.hist'), lines, tEnd, logNow);
+    // 🖱️ (28/12) vybraný úsek: kolik zhlédnutí v něm přibylo (tohle video i porovnávaná)
+    usekDej(ov.querySelector('svg.hist'), usekCas({klic:'h:' + it.id, W, H:Hh, L:pad, R:10, t0, t1:tEnd, html:(a, b) => {
+      const od = t => ago((t - t0) / 3600e3).replace('před ', '+'), row = (p, x, col, znak) => { const A = Math.max(a, p[0][0]), B = Math.min(b, p[p.length - 1][0]); return B <= A ? null : {x, col, znak, v:usekAt(p, B) - usekAt(p, A), h:(B - A) / 3600e3}; };
+      const me = row(pts, it, 'var(--accent)', ''), all = [me, ...lines.map((l, k) => row(l.pts, cmps[k].it, l.col, CMP_NUM[k] + ' '))].filter(Boolean), mx = Math.max(1, ...all.map(r => r.v)), vse = pts[pts.length - 1][1];
+      return usekHlava(`${fmtDate(a)} – ${fmtDate(b)}`, `${usekDoba(b - a)} · ${od(a)} až ${od(b)} od zveřejnění`, me ? '≈ ' + usekPm(me.v) : '—')
+        + (me ? usekCisla([['za hodinu', '≈ ' + n(Math.max(0, me.v / me.h))], vse > 0 && ['ze všech zhlédnutí', Math.round(me.v / vse * 100) + ' %'], ['stav', `${n(usekAt(pts, a))} → ${n(usekAt(pts, b))}`]]) : '<div class="ch">Tak staré tohle video ještě není.</div>')
+        + (cmps.length ? all.sort((p, q) => q.v - p.v).map(r => usekRad({img:usekImg(r.x.id), name:r.znak + esc(trT(r.x.t)), col:r.col, val:'≈ ' + usekPm(r.v), pct:r.v / mx * 100, sub:`≈ ${n(Math.max(0, r.v / r.h))}/h`})).join('') : ''); }}));
     paintKey();
   }
   mount();
@@ -6035,6 +6210,29 @@ function showChannel(from) {
     const hv = cd.kind ? (cd.vals[k] != null ? 'typicky ' + n(cd.vals[k]) : '—') : `${l.length} ${l.length === 1 ? 'video' : l.length > 1 && l.length < 5 ? 'videa' : 'videí'}`;
     return `<div class="tth"><span>${head}</span><b>${hv}</b></div>${l.length ? l.slice(0, nP).map(y => row(y, n(y.views), (y.views || 0) / vmax * 100)).join('') + (l.length > nP ? `<div class="ttsep">+ dalších ${l.length - nP}</div>` : '') : '<div class="ch">Nic nevydal.</div>'}`;
   }
+  // 🖱️ (28/12) vybraný úsek (tažení myší): součet za vybrané dny / hodiny / měsíce + která videa ho udělala
+  function usekKanal(cd, i, j) {
+    const q = j - i + 1, A = cd.bk[i], B = cd.bk[j], vals = cd.vals.slice(i, j + 1), sum = l => l.reduce((a, v) => a + (v || 0), 0), kolik = matchMedia('(hover: none)').matches ? 4 : 7;
+    if (cd.type === 'hod') { const s = sum(vals); return usekHlava(`${i}:00–${j + 1}:00`, 'každý den, průměr za 7 dní', '≈ ' + n(s)) + usekCisla([['z celého dne', Math.round(s / Math.max(1, sum(cd.vals)) * 100) + ' %'], ['za hodinu', '≈ ' + n(s / q)]]); }
+    const h = cd.unit === 'hour', hod = t => new Date(t).getHours() + ':00', konec = new Date(B.b - 1);
+    const kdy = h ? `${usekD(A.a)} ${hod(A.a)} – ${konec.toDateString() === new Date(A.a).toDateString() ? '' : usekD(konec) + ' '}${konec.getHours() + 1}:00` : cd.unit === 'month' ? (i === j ? MON(A.a) : `${MON(A.a)} – ${MON(B.a)}`) : i === j && cd.unit === 'day' ? usekD(A.a) : `${usekD(A.a)} – ${usekD(konec)}`;
+    const delka = h ? `${q} h` : cd.unit === 'month' ? usekKs(q, 'měsíc', 'měsíce', 'měsíců') : usekKs(Math.round((B.b - A.a) / DAY), 'den', 'dny', 'dní');
+    const up = cd.all.filter(y => pubT(y) >= A.a && pubT(y) < B.b && (!cd.kind || kind(y) === cd.kind)), dalsi = (k, co) => k > 0 ? `<div class="ttsep">+ dalších ${k} ${co}</div>` : '';
+    const rad = (y, val, p) => usekRad({img:usekImg(y.id), name:`${KD[kind(y)].ic} ${esc(trT(y.t))}`, col:KD[kind(y)].col, val, pct:p});
+    if (cd.type === 'gain') {
+      const tot = sum(vals), vse = sum(cd.vals), jed = (Math.min(B.b, Date.now()) - A.a) / (h ? 3600e3 : DAY), nej = vals.indexOf(Math.max(...vals));
+      const per = cd.per.map(p => [p.x, sum(p.g.slice(i, j + 1))]).filter(p => p[1] >= 1).sort((a, b) => b[1] - a[1]);
+      return usekHlava(kdy, delka, tot >= 1 ? '≈ ' + n(tot) : '—') + usekCisla([q > 1 && [h ? 'za hodinu' : 'průměr na den', '≈ ' + n(tot / Math.max(.1, jed))], q < cd.bk.length && vse >= 1 && ['z celého grafu', Math.round(tot / vse * 100) + ' %'], q > 1 && tot >= 1 && ['nejvíc', `${h ? hod(cd.bk[i + nej].a) : fmtD(cd.bk[i + nej].a)} (${n(vals[nej])})`], ['vydal', usekKs(up.length, 'video', 'videa', 'videí')]])
+        + (B.b > Date.now() ? `<div class="ch">⏳ ${h ? 'poslední hodina' : 'dnešek'} ještě běží</div>` : '') + (tot >= 1 && cd.est && sum(cd.est.slice(i, j + 1)) / tot > .5 ? '<div class="ch">○ z větší části jen rozpočítaný odhad</div>' : '')
+        + (per.length ? per.slice(0, kolik).map(([y, v]) => rad(y, '≈ ' + n(v), v / tot * 100)).join('') + dalsi(per.length - kolik, 'videí') : '<div class="ch">V té době stránka nic neměřila.</div>');
+    }
+    const l = up.sort((a, b) => (b.views || 0) - (a.views || 0)), mx = Math.max(1, l[0]?.views || 0), t = !l.length ? null : cd.id === 'main' ? med(l) : typ(l);
+    const ks = usekKs(l.length, 'video', 'videa', 'videí');
+    return usekHlava(kdy, delka, cd.kind ? 'typicky ' + nn(t) : ks) + usekCisla([cd.kind ? ['vydal', `${KD[cd.kind].ic} ${l.length}`] : l.length > 0 && ['typicky', n(t)], ['zhlédnutí dohromady', n(sum(l.map(y => y.views)))], l.length > 0 && ['týdně', dec(l.length / Math.max(1, (Math.min(B.b, Date.now()) - A.a) / DAY / 7))]])
+      + (l.length ? l.slice(0, kolik).map(y => rad(y, n(y.views), (y.views || 0) / mx * 100)).join('') + dalsi(l.length - kolik, 'videí') : '<div class="ch">V té době nic nevydal.</div>');
+  }
+  const usekyKanal = () => ov.querySelectorAll('svg.chsvg[data-tip]').forEach(el => { const cd = V.tips[el.dataset.tip];
+    if (cd) usekDej(el, usekBk({klic:`k:${chId}:${cd.id}:${cd.id === 'main' ? V.metric : ''}`, W:cd.W, H:el.viewBox.baseVal.height, L:cd.L, bw:cd.bw, bk:cd.bk, html:(i, j) => usekKanal(cd, i, j)})); });
   function tipShow(cd, k, cx, cy, below) {
     const el = chTipEl(), html = tipHtml(cd, k), was = el.classList.contains('show');
     if (el._h !== html) { el.innerHTML = html; el._h = html; }
@@ -6144,7 +6342,7 @@ function showChannel(from) {
       return `<button class="chday" data-k="${k}">${img ? `<img src="https://i.ytimg.com/vi/${esc(best.id)}/mqdefault.jpg" alt="" loading="lazy">` : ''}<span class="cnt">${ct.video ? `<i class="kv">${ct.video}</i>` : ''}${ct.short ? `<i class="ks">${ct.short}</i>` : ''}${ct.live ? `<i class="kl">${ct.live}</i>` : ''}</span></button>`; }).join('');
     return `<div class="chmain"><svg class="chsvg" data-tip="main" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${ax}${body}</svg>
       <div class="chstrip" data-tip="main" style="grid-template-columns:repeat(${nb},minmax(0,1fr));margin:0 ${Rr}px 0 ${L}px">${strip}</div>
-      <div class="ch chlegend">${m === 'views' ? `👁 ≈ zhlédnutí za den <b>${SRCL[src]}</b> (○ = jen rozpočítaný odhad, čárkovaně = dnes zatím)` : m === 'uploads' ? `📤 vydaná videa <b>(${SRCL[src]})</b>` : `${KD[m].ic} typické zhlédnutí vydaných ${KD[m].n} (čárkovaně = za celé období)`} · pod grafem kdy vydal: <i class="kv">●</i> video <i class="ks">●</i> short <i class="kl">●</i> živě<span class="lgx"> (číslo = kolik) · najeď myší pro detail, klik = otevřít</span></div></div>`;
+      <div class="ch chlegend">${m === 'views' ? `👁 ≈ zhlédnutí za den <b>${SRCL[src]}</b> (○ = jen rozpočítaný odhad, čárkovaně = dnes zatím)` : m === 'uploads' ? `📤 vydaná videa <b>(${SRCL[src]})</b>` : `${KD[m].ic} typické zhlédnutí vydaných ${KD[m].n} (čárkovaně = za celé období)`} · pod grafem kdy vydal: <i class="kv">●</i> video <i class="ks">●</i> short <i class="kl">●</i> živě<span class="lgx"> (číslo = kolik) · najeď myší pro detail, klik = otevřít, <b>táhni = statistika za vybrané dny</b></span></div></div>`;
   }
   // 📆 po měsících: jak se mu dařilo (typické video / short / stream), kolik vydal, zhlédnutí
   // l = všechna videa měsíce (typické video/short/stream), lf/g/views = jen vybraný obsah (grafy z videí / shorts / všeho)
@@ -6263,7 +6461,7 @@ function showChannel(from) {
       <div class="chlist">${shown.slice(0, V.lim).map(x => row(x, rel, all)).join('') || '<div class="ch">V tomhle období žádná videa.</div>'}</div>
       ${shown.length > V.lim ? `<div class="row"><button data-chlim>Ukázat další (${shown.length - V.lim})</button></div>` : ''}
       ${V.e && !V.e.done && !V.busy ? `<div class="row"><button data-chmore>⬇ Načíst dalších 50 starších videí</button><span class="ch">načteno ${V.e.items.length}</span></div>` : ''}`;
-    ov.querySelector('.histbox').scrollTop = sh;
+    ov.querySelector('.histbox').scrollTop = sh; usekyKanal();
     if (S.trAuto) { const els = [...ov.querySelectorAll('.chlist [data-orig]')], todo = [...new Set(els.map(e => e.dataset.orig).filter(t => !TR[t]))];
       (todo.length ? translate(todo) : Promise.resolve()).then(() => { for (const e of els) if (TR[e.dataset.orig]) e.textContent = TR[e.dataset.orig]; }).catch(() => {}); }
   }
@@ -6466,7 +6664,10 @@ function cdVideoBody(box) {
       const t = t0 + (x - L) / (W - L - R) * (t1 - t0), vals = lines.map(l => ({l, v:cdAt(l.p, t)})).filter(o => o.v != null); if (!vals.length) return null;
       const mx = Math.max(1, ...vals.map(o => o.v));
       return {gx:x, html:`<div class="tth"><span>${age ? `+${cdAge(t)} od zveřejnění` : fmtDate(t)}</span></div>` + vals.sort((p, q) => q.v - p.v).map(o => `<div class="ttr ttv"><img src="https://i.ytimg.com/vi/${esc(o.l.e.id)}/mqdefault.jpg" alt=""><span>${CD_NUM[o.l.i]} ${esc(trT(o.l.e.x.t))}</span><b>${n(o.v)}</b><u><s style="width:${Math.max(2, o.v / mx * 100).toFixed(1)}%;background:${o.l.e.col}"></s></u></div>`).join('')};
-    }};
+    }, usek:usekCas({klic:'cv:' + CMPD.mode, W, H, L, R, t0, t1, html:(a, b) => { // 🖱️ (28/12) vybraný úsek: kolik které video v té době nabralo
+      const l = lines.map(l => { const A = Math.max(a, l.p[0][0]), B = Math.min(b, l.p[l.p.length - 1][0]); return B <= A ? {l, v:null} : {l, v:usekAt(l.p, B) - usekAt(l.p, A), h:(B - A) / 3600e3}; }).sort((p, q) => (q.v ?? -1) - (p.v ?? -1)), mx = Math.max(1, l[0].v || 0);
+      return usekHlava(age ? `+${cdAge(a)} až +${cdAge(b)}` : `${fmtDate(a)} – ${fmtDate(b)}`, `${usekDoba(b - a)}${age ? ' · od zveřejnění' : ''}`, l.length > 1 && l[0].v > 0 ? 'nejvíc ' + CD_NUM[l[0].l.i] : '')
+        + l.map(o => usekRad({img:usekImg(o.l.e.id), name:`${CD_NUM[o.l.i]} ${esc(trT(o.l.e.x.t))}`, col:o.l.e.col, val:o.v == null ? '–' : '≈ ' + usekPm(o.v), pct:(o.v || 0) / mx * 100, sub:o.v == null ? 'v té době bez měření' : `≈ ${n(Math.max(0, o.v / o.h))}/h`})).join(''); }})};
   } else CD_ST = null;
   // tabulka: zhlédnutí ve stejném stáří (1 h, 6 h, 24 h, 3 dny, 7 dní) – nejlepší v každém sloupci zeleně
   const AG = [[3600e3, '1 h'], [6 * 3600e3, '6 h'], [864e5, '24 h'], [3 * 864e5, '3 dny'], [7 * 864e5, '7 dní']];
@@ -6485,7 +6686,7 @@ function cdVideoBody(box) {
     ${lines.length > 1 ? `<button class="cmplog${log ? ' on' : ''}" data-cdlog title="Logaritmická osa: malé i velké video je vidět najednou">📏 ${log ? 'Log. osa' : 'Normální osa'}</button>` : ''}</div>`;
   const note = withG.length ? (all.length < 2 ? '<div class="ch cdnote">Přidej další video tlačítkem ⚖️ na kartě – křivky se ukážou přes sebe.</div>' : '')
     : '<div class="ch cdnote">Vybraná videa zatím nemají graf – stránka je ještě neměřila. Čísla „teď“ jsou v tabulce.</div>';
-  return ctl + note + svg + tab;
+  return ctl + note + svg + (svg ? `<div class="ch cdnote">${usekHint()}</div>` : '') + tab;
 }
 // 📺 kanály: zhlédnutí za den (nebo součet za období) z videí, která stránka měří – stejný výpočet jako panel kanálu
 function cdChanBody(box) {
@@ -6523,7 +6724,11 @@ function cdChanBody(box) {
   const avImg = e => { const u = chAvatar(e.chId); return u ? `<img class="ttav" src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : '<span></span>'; };
   CD_ST = {W, L, R, tip:x => { const k = Math.max(0, Math.min(nb - 1, Math.floor((x - L) / bw))), dd = new Date(bk[k].a), mx = Math.max(1, ...rows.map(r => r.series[k]));
     return {gx:X(k), html:`<div class="tth"><span>${DOW[dd.getDay()]} ${dd.getDate()}. ${dd.getMonth() + 1}.${live && k === nb - 1 ? ' (zatím)' : ''}</span><span class="ch">${sum ? 'součet od začátku' : 'za den'}</span></div>`
-      + rows.slice().sort((p, q) => q.series[k] - p.series[k]).map(r => `<div class="ttr ttv">${avImg(r.e)}<span>${CD_NUM[r.i]} ${esc(r.e.name)}</span><b>≈ ${n(r.series[k])}</b><u><s style="width:${Math.max(2, r.series[k] / mx * 100).toFixed(1)}%;background:${r.e.col}"></s></u></div>`).join('')}; }};
+      + rows.slice().sort((p, q) => q.series[k] - p.series[k]).map(r => `<div class="ttr ttv">${avImg(r.e)}<span>${CD_NUM[r.i]} ${esc(r.e.name)}</span><b>≈ ${n(r.series[k])}</b><u><s style="width:${Math.max(2, r.series[k] / mx * 100).toFixed(1)}%;background:${r.e.col}"></s></u></div>`).join('')}; },
+    usek:usekBk({klic:'cc', W, H, L, bw, bk, html:(i, j) => { // 🖱️ (28/12) vybrané dny: součet za den (i když graf ukazuje 📈 součet od začátku)
+      const od = bk[i].a, po = bk[j].b, dni = (Math.min(po, now) - od) / D, l = rows.map(r => ({r, v:r.g.slice(i, j + 1).reduce((s, v) => s + v, 0), k:r.upl.filter(x => +new Date(x.pub) >= od && +new Date(x.pub) < po).length})).sort((p, q) => q.v - p.v), mx = Math.max(1, l[0].v);
+      return usekHlava(i === j ? usekD(od) : `${usekD(od)} – ${usekD(po - 1)}`, usekKs(j - i + 1, 'den', 'dny', 'dní') + ` · zhlédnutí ${SL[src]}`, l.length > 1 && l[0].v >= 1 ? 'nejvíc ' + CD_NUM[l[0].r.i] : '')
+        + l.map(o => usekRad({img:chAvatar(o.r.e.chId), av:true, name:`${CD_NUM[o.r.i]} ${esc(o.r.e.name)}`, col:o.r.e.col, val:o.v >= 1 ? '≈ ' + n(o.v) : '–', pct:o.v / mx * 100, sub:`≈ ${n(o.v / Math.max(.1, dni))} na den · vydal ${o.k}`})).join(''); }})};
   const cols = r => [r.subs, r.tot, r.perDay, r.typ, r.upl.length, r.best ? r.best.views || 0 : null];
   const best = rows.length > 1 ? [0, 1, 2, 3, 4, 5].map(c => { const v = rows.map(r => cols(r)[c]).filter(x => x != null); return v.length > 1 ? Math.max(...v) : null; }) : [];
   const days = Math.round((b - a) / D);
@@ -6538,7 +6743,7 @@ function cdChanBody(box) {
   const note = (CMPD.msg ? `<div class="ch cdnote">${esc(CMPD.msg)}</div>` : '')
     + (unm.length ? `<div class="ch cdnote">${unm.map(r => CD_NUM[r.i]).join(' ')} – u ${unm.length === 1 ? 'tohohle kanálu' : 'těchhle kanálů'} stránka v tom období neměřila žádná videa ${SL[src]}, zhlédnutí za den nejdou spočítat.</div>` : '')
     + (rows.length < 2 ? '<div class="ch cdnote">Přidej další kanál tlačítkem ⚖️ v 📺 YouTube kanály nebo v panelu kanálu.</div>' : '')
-    + `<div class="ch cdnote">≈ zhlédnutí ${SL[src]} odhadnutá z videí, která stránka měří (zhruba mladší 30 dní)${live ? ' · čárkovaně = dnes zatím' : ''}.</div>`;
+    + `<div class="ch cdnote">≈ zhlédnutí ${SL[src]} odhadnutá z videí, která stránka měří (zhruba mladší 30 dní)${live ? ' · čárkovaně = dnes zatím' : ''}. ${usekHint()}</div>`;
   return ctl + note + svg + tab;
 }
 let CD_RT = 0; const CD_TRQ = new Set();
@@ -6575,6 +6780,7 @@ function cdHook(body) {
   };
   svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
   svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') cdTipHide(); });
+  usekDej(svg, st.usek);
   body.addEventListener('scroll', cdTipHide, {passive:true});
 }
 // klik: ⚖️ kdekoli (capture → odkaz na YouTube v miniatuře se neotevře, panel kanálu nic nedělá) + ovládání lišty
@@ -8290,7 +8496,7 @@ async function vyrPull() {
     try { localStorage.setItem('bt_vyrcache', JSON.stringify(Object.fromEntries(Object.entries(VYR.d).filter(([k]) => !k.endsWith('_tl'))))); } catch {}
     // překreslit jen při změně (timeline má tisíce klipů), jinak jednou za minutu kvůli „aktualizováno před…“
     if (changed || Date.now() - (VYR.drawn || 0) > 60e3) { if (S.period === 'vyr' && !S.view) renderVyroba(); renderHeader(); }
-    if (S.period === 'vyr') { ytHledej(false); ziskPc(false); if (!ZP.data) ziskNacti(false); } // co 3 min / 10 min / 6 h (bez okna – jen když přihlášení ještě platí)
+    if (S.period === 'vyr') { ytHledej(false); ziskPc(false); if (!ZP.data) ziskNacti(false); } // co 3 min / 1 min / 6 h (bez okna – jen když přihlášení ještě platí)
   } catch (e) { VYR.err = e.message; }
   finally { VYR.busy = false; }
 }
@@ -8583,7 +8789,7 @@ function vyrStats() {
         ${prTed.tyden != null ? `<div class="ch">Teď využito: týden ${Math.round(prTed.tyden * 100)} % · 5 h ${Math.round((prTed.h5 || 0) * 100)} %${prTed.ts ? ` (${ago((Date.now() / 1000 - prTed.ts) / 3600)})` : ''}</div>` : ''}
         ${prProj.length ? `<details><summary class="ch">Podle projektů</summary><div class="stlist">${prProj.map(([p, v]) => `<span title="${v.dotazu} dotazů · přes API by to stálo ${kc(v.usd_api || 0)} · 5 h −${prPct(v.h5)}">${esc(p)} <b>−${prPct(v.tyden)}</b></span>`).join('')}</div></details>` : ''}
         <details><summary class="ch">?</summary><div class="ch">AUTO EDIT tvých vlastních videí jde přes předplatné Claude – stojí 0 Kč, ale bere limit balíčku. Procenta = o kolik se zvedlo týdenní počítadlo balíčku během běhů AUTO EDITU (stejné číslo jako karta využití v aplikaci Claude). Počítadlo je za celý účet: když zároveň píšeš s Claude nebo běží jiná práce, započítá se taky – je to horní odhad.</div></details></div>` : '';
-  return `<div class="summary vyrstats"><h3>📊 Statistiky výroby</h3>
+  return `<div class="summary vyrstats"><h3>📊 Statistiky výroby</h3><div class="ch">${usekHint()}</div>
     <div class="stgrid">
       <div><h4>⏱️ Čas na projektech</h4>
         <div class="stnums"><span>Dnes <b>${hm(sum(today))}</b></span><span>7 dní <b>${hm(tyden)}</b></span></div>
@@ -8744,7 +8950,7 @@ function vyrZiskPc(S0) {
     const sub = `${m.pub ? dd(m.pub) + ' · ' : ''}${p ? `soubor „${esc(m.file)}“ → projekt ${esc(p.name)}` : ceka ? 'nové video' : 'bez dabingu a AUTO EDITU v tomhle období'}`;
     return `<tr data-q="${esc(q)}"${skryt ? ' hidden' : ''}><td><div class="cdvid">${thumb}<span><span class="cdt" title="${esc(m.t)}">${esc(m.t)}</span><span class="ch">${sub}</span></span></div></td>
       <td>${kc ? f(kc) : '<span class="ch">–</span>'}</td><td>${kc ? '−' + f(g) : '–'}</td><td>${p?.dab ? '−' + f(p.dab) : '–'}</td><td>${p?.edit ? '−' + f(p.edit) : '–'}</td>
-      <td><span class="${ceka ? '' : cls(z)}"><b>${mf(z)}</b></span>${celaDoba}${ceka ? '<div class="ch">čeká na příjem z YouTube (~2 dny)</div>' : zV < -0.5 ? `<div class="ch">prodělal jsi${jine ? ' (za celou dobu)' : ''}</div>` : ''}${hod}</td></tr>`; }).join('');
+      <td><span class="${ceka ? '' : cls(z)}"><b>${mf(z)}</b></span>${celaDoba}${ceka ? '<div class="ch">čeká na příjem z YouTube (2–3 dny)</div>' : zV < -0.5 ? `<div class="ch">prodělal jsi${jine ? ' (za celou dobu)' : ''}</div>` : ''}${hod}</td></tr>`; }).join('');
   const kdy = `aktualizováno ${ago((Date.now() - (D.at || 0)) / 3600e3)}`;
   return `<div class="stzisk"><h4>💵 Zisk z videí <span class="ch">– vidíš jen ty (příjmy stahuje tvoje PC samo každý den do soukromé složky na Disku)</span></h4>
     <div class="row zobd">${ZOBDOBI.map(([k, l]) => `<button type="button" data-zobd="${k}" class="${k === ZOBD ? 'on' : ''}">${l}</button>`).join('')}
@@ -8754,7 +8960,7 @@ function vyrZiskPc(S0) {
     <div class="cdtabw"><table class="cdtab ztab"><tr><th class="cdvh">Video</th><th>Příjem</th><th>Grafik ${Math.round(GRAFIK_PODIL * 100)} %</th><th>Dabing</th><th>AUTO EDIT</th><th>Tobě zbyde</th></tr>
       <tr class="zsum ztop"><td><b>Celkem ${ZOBD === 'vse' ? 'za celou dobu' : 'za ' + obd}</b><div class="ch">příjem celého kanálu ${dd(O.od)} – ${dd(O.do)}${cast ? ` · náklady ${dd(odN)} – ${doN && doN < isoDay(new Date()) ? dd(doN) : 'dnes'}` : ''}</div></td>
         <td><b>${f(prijem)}</b></td><td>−${f(gr)}</td><td>−${f(naklady.dab)}</td><td>−${f(naklady.edit)}</td><td class="${zbyde < -0.5 ? 'zneg' : 'zpos'}"><b>${mf(zbyde)}</b>${hObTxt}</td></tr>${tr}</table></div>
-    <div class="ch">${kdy} · <a href="#" data-zpc onclick="return false">načíst znovu</a> · YouTube má příjmy do ${dd(D.den)} (zpoždění ~2 dny) · příjem = odhad YouTube jako ve Studiu · grafik ${Math.round(GRAFIK_PODIL * 100)} % z celého příjmu · útraty v Kč kurzem ČNB dne platby + přirážka banky, Claude i s 21 % DPH · soukromá videa se neukazují · u videa: velké číslo = co ti vydělalo v tomhle období; „prodělal jsi“ a Kč/h se počítají za celou dobu videa (všechen příjem − grafik − všechny náklady ÷ všechny hodiny projektu) · u Celkem: Kč/h = co ti zbyde ÷ hodiny práce (střih v DaVinci + nahrávání) odpracované v tomhle období – starší videa, na kterých jsi v něm nedělal, přidají jen peníze, ne hodiny · počítají se jen projekty, jejichž video je na kanálu (testy, vývoj AUTO EDITU a jiné kanály ne) · nové video čeká na příjem z YouTube – do té doby bez „prodělal jsi“ a jeho hodiny se nepočítají${HP.od ? ` · čas měřím přesně od ${dd(HP.od)}` : ''}</div></div>`;
+    <div class="ch">${kdy} · <a href="#" data-zpc onclick="return false">načíst znovu</a> · YouTube sem zatím pustil příjmy do ${dd(D.den)} (Studio je ukazuje dřív, sem chodí asi za 2–3 dny; PC je hlídá každých 5 minut) · příjem = odhad YouTube jako ve Studiu · grafik ${Math.round(GRAFIK_PODIL * 100)} % z celého příjmu · útraty v Kč kurzem ČNB dne platby + přirážka banky, Claude i s 21 % DPH · soukromá videa se neukazují · u videa: velké číslo = co ti vydělalo v tomhle období; „prodělal jsi“ a Kč/h se počítají za celou dobu videa (všechen příjem − grafik − všechny náklady ÷ všechny hodiny projektu) · u Celkem: Kč/h = co ti zbyde ÷ hodiny práce (střih v DaVinci + nahrávání) odpracované v tomhle období – starší videa, na kterých jsi v něm nedělal, přidají jen peníze, ne hodiny · počítají se jen projekty, jejichž video je na kanálu (testy, vývoj AUTO EDITU a jiné kanály ne) · nové video čeká na příjem z YouTube – do té doby bez „prodělal jsi“ a jeho hodiny se nepočítají${HP.od ? ` · čas měřím přesně od ${dd(HP.od)}` : ''}</div></div>`;
 }
 function vyrZisk(S0) {
   if (!isOwner()) return '';
@@ -9001,6 +9207,7 @@ function renderVyroba() {
     ${vyrStats()}`;
   document.querySelectorAll('#main .vyrlog').forEach((x, i) => { x.open = !!open[i]; });
   const w = $('#main .tlwrap'); if (w) w.scrollLeft = VYR.ui.scroll || 0;
+  usekyVyroba();
   VYR.drawn = Date.now();
   if (!VYR.at && !noDrive) vyrPull();
 }
