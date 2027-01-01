@@ -1320,7 +1320,7 @@ const STOP = new Set(('brawl stars brawlstars бравл старс бравлс
 // Při startu se načtou do paměti (KV) a čtou se odtud stejně rychle; zápis jde hned do paměti a do IndexedDB na pozadí.
 // Drobná nastavení zůstávají v localStorage. Dokud se IndexedDB nenačte (nebo když nejde), čte se localStorage.
 const KV_RX = /^bt_(c_|ch_|arch_|block$|star(_g_[a-z0-9_]+)?$|mixsaved(_g_[a-z0-9_]+)?$|log(_g_[a-z0-9_]+)?$|my$|aicache$|tr$|qtr$|tomb$|qs$|disc$|h_[0-9a-f]$|autoAt$|drop(_g_[a-z0-9_]+)?$|cal$|calg(_g_[a-z0-9_]+)?$|trash$|new$|folds(_g_[a-z0-9_]+)?$|busy$|chs_[\w-]+$|chav$|hub$|posty$)/;
-const APP_VERSION = '2026-12-28.235';
+const APP_VERSION = '2027-01-01.236';
 // po obnovení stránky NEvracet starou pozici – kalendář sám sjede na dnešek (dřív prohlížeč skočil na starou pozici,
 // stránka pak nahoru a zase dolů na dnešek)
 try { history.scrollRestoration = 'manual'; } catch {} // při každé úpravě stránky zvýšit – otevřené stránky se podle toho samy obnoví
@@ -4167,7 +4167,13 @@ function calEditor(id, date, focusScript, edit = true) {
   // 🅰️🅱️ alternativní názvy (jeden na řádek); hlavní název = A, další B, C…
   const altT = () => String(e.alt || '').split('\n').map(s => s.trim()).filter(Boolean);
   // 🔔 po dopsání zadání miniatury se zeptat, jestli poslat grafikovi oznámení
-  const pingInfo = () => e.ping ? `<span class="ch">🔔 Oznámení grafikovi posláno ${fmtDate(e.ping.at)}</span> <button type="button" data-calping="yes">🔔 Poslat znovu</button>` : '';
+  const pingInfo = () => {
+    if (!e.ping) return '';
+    const s = OZN.stav[e.ping.at];
+    if (s === 'ceka') return '<span class="ch">⏳ Posílám oznámení grafikovi…</span>';
+    if (s === 'pozde') return '<span class="ch">⏳ Oznámení čeká na tvůj počítač – odejde samo, jakmile bude zapnutý</span>';
+    return `<span class="ch">${s === 'chyba' ? '⚠️ Oznámení se nepodařilo odeslat' : `🔔 Oznámení grafikovi ${s === 'ok' ? 'odesláno' : 'posláno'} ${fmtDate(e.ping.at)}${s === 'ok' ? ' ✔' : ''}`}</span> <button type="button" data-calping="yes">🔔 Poslat znovu</button>`;
+  };
   const pingAsk = () => `<div class="pingask">🔔 Poslat grafikovi <b>OZNÁMENÍ</b> (okno se zvukem na Windows / mobilu)? <button type="button" class="primary" data-calping="yes">Ano, poslat</button><button type="button" data-calping="no">Ne</button></div>`;
   const altRows = () => altT().map((t, i) => `<div class="calaltrow"><b>${String.fromCharCode(66 + i)}</b> <span>${esc(t)}</span><button class="calcopy" data-calcopy="${esc(t)}" title="Zkopírovat název">📋</button></div>`).join('');
   const strip = () => stars.length ? stars.map(([vid, s]) => `<button class="calpick ${sel().has(vid) ? 'on' : ''}" data-calpick="${esc(vid)}" title="${esc(s.t || '')}"><img src="https://i.ytimg.com/vi/${esc(vid)}/mqdefault.jpg" alt="">${sel().has(vid) ? '<span class="tick">✔</span>' : ''}</button>`).join('') : '<span class="ch">Zatím nemáš žádná ⭐ uložená videa.</span>';
@@ -4309,6 +4315,7 @@ function calEditor(id, date, focusScript, edit = true) {
       if (b.dataset.calping === 'yes') {
         clearTimeout(timer); grab(); e.ping = {at:Date.now(), text:e.thumb}; calSave(e);
         if (REMOTE === DRIVE_BACKEND) { clearTimeout(SYNC.timer); syncPush(); }
+        OZN.kresli = () => { const p = ov.isConnected && ov.querySelector('.calping'); if (p && !p.querySelector('.pingask')) p.innerHTML = pingInfo(); };
         ntfySend(e); // 📲 i na zavřený mobil / PC grafika (appka ntfy)
         logEvent(`🔔 poslal grafikovi zadání miniatury ${shortT(e.title || 'video')}`);
       }
@@ -9446,8 +9453,8 @@ document.addEventListener('click', e => {
   else if (b.hasAttribute('data-pingon')) pingEnable();
   else if (b.hasAttribute('data-ntfycopy')) { ss('bt_ntfyok', true); navigator.clipboard?.writeText(ntfyTopic()).then(() => { b.textContent = '✔ Zkopírováno'; }, () => status('Zkopíruj kanál ručně (podrž na něm prst / označ myší).', true)); }
   else if (b.hasAttribute('data-ntfyvyrcopy')) { ss('bt_ntfyvyr', true); navigator.clipboard?.writeText(VYR.d.upozorneni?.kanal || '').then(() => { b.textContent = '✔ Zkopírováno'; }, () => status('Zkopíruj kanál ručně (podrž na něm prst / označ myší).', true)); }
-  else if (b.hasAttribute('data-ntfyvyrtest')) { ss('bt_ntfyvyr', true); fetch('https://ntfy.sh/', {method:'POST', body:JSON.stringify({topic:VYR.d.upozorneni?.kanal, title:'🔔 Zkouška – Výroba', message:'Takhle ti přijde upozornění, když render / dabing / edit skončí nebo selže ✔', tags:['white_check_mark'], click:location.origin + location.pathname + '#vyr'})})
-      .then(r => status(r.ok ? '🔔 Zkouška odeslána – měla by přijít do appky ntfy.' : 'Zkoušku se nepodařilo odeslat.', !r.ok), () => status('Zkoušku se nepodařilo odeslat.', true)); }
+  else if (b.hasAttribute('data-ntfyvyrtest')) { ss('bt_ntfyvyr', true); oznPosli(VYR.d.upozorneni?.kanal, {priority:3, title:'🔔 Zkouška – Výroba', message:'Takhle ti přijde upozornění, když render / dabing / edit skončí nebo selže ✔', tags:['white_check_mark'], click:location.origin + location.pathname + '#vyr'},
+      (s, why) => status(s === 'ceka' ? '⏳ Posílám zkoušku…' : s === 'ok' ? '🔔 Zkouška odeslána – měla by přijít do appky ntfy.' : s === 'pozde' ? '⏳ Zkouška ještě neodešla: posílá ji tvůj počítač, zapni ho.' : `Zkoušku se nepodařilo odeslat (${why}).`, s === 'pozde' || s === 'chyba')); }
   else if (b.hasAttribute('data-ntfytest')) { ss('bt_ntfyok', true); ntfySend({id:'', title:'zkouška', ping:{text:'Takhle vypadá upozornění od Samka ✔'}}); }
   else if (b.id === 'btnRefresh' || b.hasAttribute('data-refreshnow')) {
     // 💻 (16/12) zařízení bez YouTube klíče (MacBook majitele): tlačítko dřív vůbec nebylo / nic neudělalo →
@@ -9753,15 +9760,50 @@ function ntfyTopic() {
   if (DRIVE.folder && DRIVE.folder !== ls('bt_ntfyf', '')) ss('bt_ntfyf', DRIVE.folder);
   return f ? 'brawltrendy-' + emailHash('ntfy|' + f) + emailHash(f + '|ntfy2') : '';
 }
-async function ntfySend(e) {
-  const topic = ntfyTopic(); if (!topic) return;
+// (1/1/2027 „grafikovi nefunguje oznámení“, Failed to fetch) ntfy.sh od 16. 12. 2026 NEBERE zprávy poslané z webových stránek
+// (403 pro všechny weby, kvůli podvodníkům); programy posílat smí dál. Proto stránka jen uloží vzkaz na Disk (ozn__<e-mail>.json),
+// pošle ho PC (tools/oznameni_pc.py) a stránka si u ntfy přečte (číst weby smí), že vzkaz opravdu odešel.
+var OZN = {fronta:Promise.resolve(), stav:{}}; // stav: čas oznámení (e.ping.at) → 'ceka' | 'ok' | 'pozde' | 'chyba'
+async function oznUloz(z) { // připsat vzkaz do svého souboru (starší než den pryč)
+  const name = `ozn__${fileEmail()}.json`, [f] = await dList(`'${DRIVE.folder}' in parents and name='${dEsc(name)}' and trashed=false`);
+  if (!f && fileEmail() !== DRIVE.email) throw new Error('soubor pro vzkazy ještě nezaložil počítač – zapni ho');
+  const old = f ? await (await dGet(f.id)).json().catch(() => null) : null;
+  const v = (old?.v || []).filter(x => Date.now() - x.at < 864e5).slice(-20);
+  await dUpload(name, DRIVE.folder, new Blob([JSON.stringify({v:[...v, z]})], {type:'application/json'}), f?.id);
+}
+async function oznOdeslano(topic, id) { // je vzkaz už v ntfy?
+  const r = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}/json?poll=1&since=30m`, {cache:'no-store'});
+  if (!r.ok) return false;
+  return (await r.text()).split('\n').some(l => { try { return JSON.parse(l).sequence_id === id; } catch { return false; } });
+}
+// pošle vzkaz a hlásí, jak to dopadlo: stav('ceka' | 'ok' | 'pozde' | 'chyba', text chyby)
+async function oznPosli(topic, z, stav) {
+  const id = 'ozn-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at = Date.now();
+  stav('ceka');
   try {
-    const r = await fetch('https://ntfy.sh/', {method:'POST', body:JSON.stringify({topic, priority:5, tags:['art'],
-      title:`🔔 Miniatura: ${e.title || 'video'}`, message:String(e.ping?.text || e.thumb || 'Samko ti poslal zadání miniatury.').slice(0, 1000),
-      click:location.origin + location.pathname + '#cal=' + encodeURIComponent(e.id)})});
-    if (!r.ok) throw new Error('ntfy ' + r.status);
-    status('🔔 Upozornění odesláno – grafikovi dojde i se zavřenou stránkou (appka ntfy).');
-  } catch (err) { status('📲 Upozornění přes ntfy se nepodařilo odeslat (' + err.message + ') – grafik ho uvidí na stránce.', true); }
+    if (REMOTE !== DRIVE_BACKEND) throw new Error('Disk není připojený');
+    const job = OZN.fronta.then(() => oznUloz({id, at, topic, ...z})); OZN.fronta = job.catch(() => {}); // po jednom, ať se nepřepíšou
+    await job;
+  } catch (err) { return stav('chyba', err.message === 'auth' ? 'přihlášení k Disku vypršelo' : err.message); }
+  for (let pozde = false; Date.now() - at < 15 * 60e3;) {
+    await new Promise(r => setTimeout(r, pozde ? 15e3 : 4e3));
+    if (await oznOdeslano(topic, id).catch(() => false)) return stav('ok');
+    if (!pozde && Date.now() - at > 90e3) { pozde = true; stav('pozde'); }
+  }
+}
+function ntfySend(e) {
+  const topic = ntfyTopic(); if (!topic) return;
+  const at = e.ping?.at || 0, own = isOwner();
+  return oznPosli(topic, {priority:5, tags:['art'],
+    title:`🔔 Miniatura: ${e.title || 'video'}`, message:String(e.ping?.text || e.thumb || 'Samko ti poslal zadání miniatury.').slice(0, 1000),
+    click:location.origin + location.pathname + '#cal=' + encodeURIComponent(e.id)}, (s, why) => {
+    OZN.stav[at] = s; OZN.kresli?.();
+    if (s === 'ceka') status(own ? '⏳ Posílám oznámení grafikovi…' : '⏳ Posílám zkoušku…');
+    else if (s === 'ok') status(own ? '🔔 Oznámení odesláno – grafikovi dojde i se zavřenou stránkou (appka ntfy).' : '🔔 Zkouška odeslána – teď by ti měla přijít do appky ntfy.');
+    else if (s === 'pozde') status(own ? '⏳ Oznámení je připravené, ale ještě neodešlo: posílá ho tvůj počítač. Když je vypnutý, odejde samo hned po zapnutí.'
+      : '⏳ Zkouška ještě neodešla: posílá ji Samkův počítač, který je teď asi vypnutý. Přijde, až ho zapne.', true);
+    else status(`📲 Oznámení se nepodařilo odeslat (${why}) – grafik ho uvidí jen na stránce.`, true);
+  });
 }
 function ntfyHelp() { // návod pro grafika: kam si kanál přidat
   const t = ntfyTopic(); if (!t) return '';
