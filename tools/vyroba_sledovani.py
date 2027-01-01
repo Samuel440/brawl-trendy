@@ -425,6 +425,22 @@ def hlidej_sberac():
         print("sběrač:", e)
 
 
+# 🔔 (1/1) oznámení grafikovi posílá PC (oznameni_pc.py) – ntfy.sh už zprávy z webových stránek nebere. Hlídá se stejně.
+def hlidej_oznameni():
+    import subprocess
+    try:
+        kernel32.OpenMutexW.restype = ctypes.c_void_p
+        m = kernel32.OpenMutexW(0x00100000, False, "BrawlTrendyOznameni")  # existuje jen, když program běží
+        if m:
+            kernel32.CloseHandle(ctypes.c_void_p(m))
+            return
+        prog = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oznameni_pc.py")
+        subprocess.Popen([sys.executable, prog, "--smycka"], cwd=os.path.dirname(prog), close_fds=True,
+                         creationflags=0x08000000 | 0x00004000 | 0x00000200)  # bez okna, nižší priorita, vlastní skupina
+    except Exception as e:  # noqa: BLE001
+        print("oznámení:", e)
+
+
 def _statistiky():
     try:
         import importlib
@@ -524,6 +540,7 @@ def main():
             if now - sberac_kontrola >= SBERAC_S:
                 sberac_kontrola = now
                 threading.Thread(target=hlidej_sberac, daemon=True).start()
+                threading.Thread(target=hlidej_oznameni, daemon=True).start()
         except Exception as e:  # noqa: BLE001
             print("chyba:", e)
         time.sleep(KROK_S)

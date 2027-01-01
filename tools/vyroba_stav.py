@@ -129,6 +129,25 @@ def _ntfy(metoda: str, cesta: str, data=None) -> int:
     return 0
 
 
+ZIVE_REZERVA = 40       # (1/1) ntfy.sh dovolí 250 zpráv denně na celý internet doma → tolik nechat na oznámení grafikovi a „hotovo / chyba“
+_ZBYVA = [0.0, 250]
+
+
+def _ntfy_zbyva() -> int:
+    """Kolik zpráv ntfy.sh dnes ještě dovolí (ptá se nejvýš jednou za 10 min; když to nejde zjistit, nic neomezuje)."""
+    if time.time() - _ZBYVA[0] > 600:
+        import urllib.request
+        _ZBYVA[:] = [time.time(), 250]
+        for ctx in _ssl_kontexty():
+            try:
+                with urllib.request.urlopen("https://ntfy.sh/v1/account", timeout=10, context=ctx) as r:
+                    _ZBYVA[1] = int(json.loads(r.read().decode("utf-8"))["stats"]["messages_remaining"])
+                break
+            except Exception:  # noqa: BLE001
+                continue
+    return _ZBYVA[1]
+
+
 def smaz_zive(program: str):
     """📊 Smaže živé oznámení programu z mobilu (i po pádu programu – volá hlídač ve vyroba_sledovani)."""
     try:
@@ -212,6 +231,8 @@ class Stav:
             if not vynutit and (uplynulo < ZIVE_HNED_S or (uplynulo < ZIVE_KAZDYCH_S and not velka)):
                 return
             if titulek + text == self._zive_txt or not (self._zive and self.bezi):
+                return
+            if _ntfy_zbyva() < ZIVE_REZERVA:  # pruh průběhu na mobilu počká, důležitá oznámení mají přednost
                 return
             prvni = not self._zive_txt
             self._zive_t, self._zive_txt, self._zive_pct, self._zive_krok = ted, titulek + text, pct, krok
